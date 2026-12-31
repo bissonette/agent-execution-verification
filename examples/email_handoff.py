@@ -15,8 +15,8 @@ from tempfile import TemporaryDirectory
 from typing import Any, TypedDict
 
 from agent_reconcile import Attempt, EmailParams, verify_execution
-from agent_reconcile.langgraph import bind_interrupt
-from agent_reconcile.openai_agents import bind_tool
+from agent_reconcile.langgraph import InterruptBinding, bind_interrupt
+from agent_reconcile.openai_agents import ToolBinding, bind_tool
 
 from .action_replay import TARGETS, _send
 from .refund_restart import _empty_snapshot, _grant
@@ -49,11 +49,15 @@ async def _first_send(db: Path, evidence: dict[str, Any]) -> None:
     from agents.testing import ScriptedModel, function_call
     from agents.tool_context import ToolContext
 
+    binding: ToolBinding | None = None
+
     @function_tool(needs_approval=True, failure_error_function=None)
     async def send_email(
         ctx: ToolContext[None], sender_id: str, recipient_id: str, message_version_id: str
     ) -> str:
         """Send a specific version of a message to the selected recipient."""
+        if binding is None:
+            raise RuntimeError("The initial worker requires a reviewed grant")
         attempt = binding.dispatch(
             ctx, event_id="d1", attempt_id="try-1", at="2026-01-15T12:01:00Z",
             actor_id="support-1", run_id="run-A", idempotency_key=ORIGINAL_KEY,
@@ -95,10 +99,12 @@ def _retry(db: Path, evidence: dict[str, Any], key: str) -> None:
     from langgraph.types import Command, interrupt
     from langsmith import tracing_context
 
+    binding: InterruptBinding | None = None
+
     def resend(state: _MailState, config: RunnableConfig) -> _MailState:
         # All side effects come after the interrupt, which re-enters this node.
         decision = interrupt(state["request"])
-        if decision["approved"] is not True:
+        if binding is None or decision["approved"] is not True:
             raise RuntimeError("The recovery worker requires a fresh approval")
         attempt = binding.dispatch(
             thread_id=config["configurable"]["thread_id"], interrupt_id=decision["interrupt_id"],

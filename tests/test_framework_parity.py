@@ -79,6 +79,7 @@ class FrameworkParityTests(unittest.IsolatedAsyncioTestCase):
     async def test_two_frameworks_and_two_approvals_share_one_email_effect_budget(self) -> None:
         from examples.email_handoff import snapshot
 
+        controls = []
         for rotate_key, count in ((False, 1), (True, 2)):
             with self.subTest(rotate_key=rotate_key):
                 data = await snapshot(rotate_key=rotate_key)
@@ -101,6 +102,12 @@ class FrameworkParityTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(dict(report.operations[0].rules)["authorization"], "PASS")
                 self.assertEqual(report.verdict, "FAIL" if rotate_key else "PASS")
                 self.assertEqual(report.reason_codes, ("DUPLICATE_EFFECT",) if rotate_key else ())
+                # The only experimental variable is the retry key. The first
+                # receipt, both decisions and all other request fields stay fixed.
+                retry = {k: v for k, v in attempts[1].items() if k != "idempotency_key"}
+                controls.append((grants, attempts[0], retry, data["effects"][0]))
+        self.assertEqual(len(controls), 2)
+        self.assertEqual(controls[0], controls[1])
 
     async def test_full_and_redacted_reports_agree_across_transports(self) -> None:
         expected = {
