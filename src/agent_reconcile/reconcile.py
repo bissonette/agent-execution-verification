@@ -32,6 +32,7 @@ class Index:
     revoked: dict[str, Revoke]
     unlinked: list[Effect]
     first_events: dict[str, Effect]
+    missing_origin: bool
 
 
 def _one_id(values: set[str]) -> str | None:
@@ -101,4 +102,8 @@ def reconcile(evidence: Evidence) -> Index:
             unlinked.append(effect)
         else:
             ops.setdefault(effect.operation_id, Operation(effect.operation_id)).effects.append(effect)
-    return Index(ops, grants, revoked, unlinked, {k: v[0] for k, v in histories.items()})
+    return Index(
+        ops, grants, revoked, unlinked,
+        first_events={key: history[0] for key, history in histories.items()},
+        missing_origin=any(row.attempt_id is None for row in unlinked),
+    )

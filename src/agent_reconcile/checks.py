@@ -134,7 +134,7 @@ def check_operation(
         # Keep the actual IDs once at report level, not once per candidate.
         # A partial gateway export might still resolve an observed attempt ID.
         missing_link = effects_complete and (
-            attempts_complete or any(row.attempt_id is None for row in index.unlinked)
+            attempts_complete or index.missing_origin
         )
         record("audit", "FAIL" if missing_link else "UNKNOWN", "UNLINKED_EFFECT")
 
@@ -144,10 +144,9 @@ def check_operation(
 
     for attempt in op.attempts.values():
         checks.dispatch(attempt, index, coverage.clocks_comparable)
-        if attempt.approval_id not in index.grants:
-            if grants_complete:
-                record("authorization", "FAIL", "NO_GRANT", attempt)
-                record("audit", "FAIL", "NO_GRANT", attempt)
+        if grants_complete and attempt.approval_id not in index.grants:
+            record("authorization", "FAIL", "NO_GRANT", attempt)
+            record("audit", "FAIL", "NO_GRANT", attempt)
         if not grants_complete:
             record("revocation", "UNKNOWN", "APPROVALS_INCOMPLETE", attempt)
 

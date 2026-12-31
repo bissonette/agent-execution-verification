@@ -101,14 +101,17 @@ def _protect_inputs(output: Path, source: Path, policy: Path | None) -> None:
 
 def _write_report(output: Path, content: str) -> None:
     # Replace atomically so a reader never sees a partial report.
-    stream = NamedTemporaryFile("w", dir=output.parent, encoding="utf-8", delete=False)
-    temporary = Path(stream.name)
+    temporary: Path | None = None
     try:
-        with stream:
+        with NamedTemporaryFile(
+            "w", dir=output.parent, encoding="utf-8", delete=False
+        ) as stream:
+            temporary = Path(stream.name)
             stream.write(content)
         temporary.replace(output)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
