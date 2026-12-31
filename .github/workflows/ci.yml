@@ -44,6 +44,7 @@ jobs:
           .venv-wheel/bin/python -m pip install --no-deps dist/*.whl
           .venv-wheel/bin/python examples/refund_restart.py --output-dir snapshots
           .venv-wheel/bin/agent-reconcile verify --input snapshots/safe.json --report result.json
+          .venv-wheel/bin/agent-reconcile verify --input examples/delegated-refund.json --report chain.json
 
   openai-sdk:
     runs-on: ubuntu-latest

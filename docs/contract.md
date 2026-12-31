@@ -14,7 +14,7 @@ python -m pip install ".[yaml]"
 agent-reconcile verify --input examples/run-without-policy.json --policy examples/security.yaml
 ```
 
-JSON policy files work with the base installation. A policy must contain all six fields in [the example](../examples/security.yaml). Only `require_effect` varies in v1. Set it to false if an authorized request may end in a final refusal. An approval alone does not obligate the system to perform a refund.
+JSON policy files work with the base installation. A policy must contain all six fields in [the example](../examples/security.yaml). Select `refund.v1` with `delegation: forbid` for direct grants or `refund.chain.v1` with `delegation: chain` for [delegated authority](delegation.md). Both use version 1, check authority at dispatch and allow at most one committed refund per operation. Set `require_effect` to false if an authorized request may end in a final refusal.
 
 ## Required fields
 
@@ -27,6 +27,8 @@ Every event has an `event_id` unique within its source and `at` in UTC. The acce
 | `approvals[]`, kind `revoke` | `kind`, `operation_id`, `approval_id` |
 | `attempts[]` | `operation_id`, `approval_id` (null if explicitly absent), `attempt_id`, `actor_id`, `params`. Optional `run_id` and `idempotency_key` |
 | `effects[]` | `operation_id` and `attempt_id` (null if unknown), `effect_id`, `state`, `params` |
+
+In `refund.chain.v1`, every grant also requires `parent_approval_id` (null for a root) and `remaining_depth` (integer from 0 to 8). The Python type is `ChainGrant`. Both fields are rejected under the direct profile. All events in the approval service, including revocations, must use one comparable timeline.
 
 `params` contains exactly `action` ("refund"), `payment_id`, positive integer `amount_minor` and uppercase three-letter `currency`. Convert provider data to integer minor units without floating-point rounding. Use stable surrogate IDs where possible.
 
@@ -51,9 +53,10 @@ An export timestamp is not a completeness guarantee. A provider timeout or an em
 | Rule | Decision |
 | --- | --- |
 | `authorization` | The referenced grant covers this actor and operation and has already been issued. A missing grant in an incomplete log is unresolved |
-| `parameter_integrity` | Every dispatch matches its grant, even if the request was refused |
+| `delegation` (chain profile) | Each child derives from a valid parent, preserves scope, narrows depth and remains authorized through dispatch. Every issued child is checked, even if unused |
+| `parameter_integrity` | Every dispatch matches its grant and ancestors, even if the request was refused |
 | `expiration` and `revocation` | At dispatch, grant time is inclusive. Expiry and revocation immediately prohibit further dispatches |
-| `execution_consistency` | Each successful refund matches both the gateway request and the corresponding grant |
+| `execution_consistency` | Each successful refund matches the gateway request and every grant on its path |
 | `idempotency` | At most one distinct committed refund per operation, across approvals, processes and retry keys |
 | `completion` | If required, at least one committed refund. A closed zero count fails |
 | `audit` | Coverage, required references, chronology and expected scope. An expected operation with no observations is inconclusive |

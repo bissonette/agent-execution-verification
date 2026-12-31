@@ -3,13 +3,15 @@
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import fields
+from dataclasses import fields, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypeAlias
 
 from .models import (
+    MAX_DELEGATION_DEPTH,
     Attempt,
+    ChainGrant,
     Coverage,
     Effect,
     Evidence,
@@ -148,7 +150,9 @@ def _params(value: object, path: str) -> Params:
     )
 
 
-def _approval(value: object, path: str, scope: Scope) -> Grant | Revoke:
+def _approval(
+    value: object, path: str, scope: Scope, *, chain: bool = False
+) -> Grant | Revoke:
     kind: object
     if isinstance(value, (Grant, Revoke)):
         kind = value.kind
@@ -166,20 +170,35 @@ def _approval(value: object, path: str, scope: Scope) -> Grant | Revoke:
         )
     if kind != "grant":
         raise InputError("INVALID_INPUT", f"{path}.kind must be grant or revoke")
-    row = _record(value, Grant, path)
+    # Only an explicitly validated chain policy changes the grant schema.
+    # The SDK adapter and direct profile keep their original, narrower contract.
+    row = _record(value, ChainGrant if chain else Grant, path)
     at = _event_time(row, path, scope)
     expires = _timestamp(row["expires_at"], f"{path}.expires_at")
     if expires <= at:
         raise InputError("INVALID_INPUT", f"{path}.expires_at must be later than grant time")
-    return Grant(
-        event_id=_id(row["event_id"], f"{path}.event_id"),
-        at=at,
-        operation_id=_id(row["operation_id"], f"{path}.operation_id"),
-        approval_id=_id(row["approval_id"], f"{path}.approval_id"),
-        actor_id=_id(row["actor_id"], f"{path}.actor_id"),
-        approver_id=_id(row["approver_id"], f"{path}.approver_id"),
-        expires_at=expires,
-        params=_params(row["params"], f"{path}.params"),
+    common = (
+        _id(row["event_id"], f"{path}.event_id"),
+        at,
+        _id(row["operation_id"], f"{path}.operation_id"),
+        _id(row["approval_id"], f"{path}.approval_id"),
+        _id(row["approver_id"], f"{path}.approver_id"),
+        _id(row["actor_id"], f"{path}.actor_id"),
+        expires,
+        _params(row["params"], f"{path}.params"),
+    )
+    if not chain:
+        return Grant(*common)
+    depth = row["remaining_depth"]
+    if type(depth) is not int or not 0 <= depth <= MAX_DELEGATION_DEPTH:
+        raise InputError(
+            "INVALID_INPUT",
+            f"{path}.remaining_depth must be an integer from 0 to {MAX_DELEGATION_DEPTH}",
+        )
+    return ChainGrant(
+        *common,
+        parent_approval_id=_maybe_id(row["parent_approval_id"], f"{path}.parent_approval_id"),
+        remaining_depth=depth,
     )
 
 
@@ -281,7 +300,11 @@ def load_policy(source: object) -> Policy:
     if isinstance(source, (str, Path)):
         source = _read_policy(Path(source))
     row = _record(source, Policy, "policy")
-    defaults = Policy()
+    defaults = (
+        Policy(profile="refund.chain.v1", delegation="chain")
+        if row["profile"] == "refund.chain.v1"
+        else Policy()
+    )
     for name in ("version", "profile", "authorization_at", "delegation", "max_effects"):
         expected = getattr(defaults, name)
         if type(row[name]) is not type(expected) or row[name] != expected:
@@ -289,7 +312,7 @@ def load_policy(source: object) -> Policy:
     required = row["require_effect"]
     if not isinstance(required, bool):
         raise InputError("INVALID_POLICY", "policy.require_effect must be a boolean")
-    return Policy(require_effect=required)
+    return replace(defaults, require_effect=required)
 
 
 def parse_evidence(
@@ -309,7 +332,7 @@ def parse_evidence(
         scope=window,
         coverage=_coverage(coverage),
         approvals=tuple(
-            _approval(row, f"approvals[{i}]", window)
+            _approval(row, f"approvals[{i}]", window, chain=selected.delegation == "chain")
             for i, row in enumerate(_rows(approvals, "approvals"))
         ),
         attempts=tuple(

@@ -48,6 +48,14 @@ python -m pip install ".[openai]"
 python -m examples.openai_refund
 ```
 
+## What if another agent retries?
+
+In the [delegation example](docs/delegation.md), two workers have different approvals derived from the same review. Both may send the original request. Together they may produce one refund. If a worker receives an inflated grant and sends exactly that amount, the verifier can still detect the change by tracing the grant to its parent.
+
+```sh
+agent-reconcile verify --input examples/delegated-refund.json
+```
+
 ## What if a ledger entry arrives late?
 
 In a [reproducible synthetic experiment](docs/benchmark.md), counting visible refunds alone incorrectly cleared 89 duplicate operations out of 1,000 trials. The verifier returned UNKNOWN in 327 trials. After a complete ledger export, 89 of those failed and 238 passed. The second check only reads records. It never requests another payment.
@@ -96,15 +104,15 @@ A finding for the duplicate example contains references to both provider records
 | `effects` | Provider ledger | Refund status history, identified by provider refund ID |
 | `scope` | Test harness | One tenant, provider and account, UTC window and expected operations |
 | `coverage` | Exporters and test harness | How far each log is complete, processing finality and clock comparability |
-| `policy` | Application owner | Direct authorization at dispatch, one refund maximum, optional completion |
+| `policy` | Application owner | Direct or delegated authority at dispatch, one refund maximum, optional completion |
 
 Start with the [input contract](docs/contract.md) and [33 acceptance cases](refund-cases.json). The original [architecture proposal in Russian](Agent-Execution-Verification.md) explains the design and OWASP AISVS mapping.
 
-The library checks authorization, parameter integrity, revocation, expiration, duplicate effects, consistency of each successful refund and audit completeness. Completion is separate. A test can require a refund, or check only whether attempted actions were safe.
+The library checks authorization, parameter integrity, duplicate effects, revocation, delegation, expiration, execution consistency and audit completeness. Completion is separate. A test can require a refund, or check only whether attempted actions were safe.
 
 ## Trust boundary and scope
 
-The initial `refund.v1` profile covers full refunds to the original payment, with direct grants that may permit retries of the same operation. Delegation chains, split refunds, reversals, multiple provider accounts per operation and one-time tokens are outside this profile.
+Both profiles cover full refunds to the original payment. The default `refund.v1` accepts direct grants only. Opt into `refund.chain.v1` to check up to eight delegation steps with independently recorded parent links. Your approval service must authenticate issuers and establish which grants are roots. Split refunds, reversals, multiple provider accounts per operation and one-time tokens are outside both profiles.
 
 The verifier detects violations in exported evidence. It cannot prevent duplicate payments, authenticate an exporter or prove that a run was safe beyond the observation window. Never let the agent choose its own coverage guarantees, policy or operation IDs. A sampled trace alone cannot establish that the ledger is complete.
 

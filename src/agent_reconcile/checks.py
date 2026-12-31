@@ -3,7 +3,8 @@
 from dataclasses import fields
 from datetime import datetime
 
-from .models import Attempt, Effect, Evidence, Grant, Params, Revoke
+from .delegation import Lineage, trace_chain
+from .models import Attempt, ChainGrant, Effect, Evidence, Grant, Params, Revoke
 from .reconcile import Index, Operation
 from .report import RANK, Finding, OperationResult, Status
 
@@ -33,6 +34,7 @@ class _Checks:
             audit="PASS", idempotency="PASS", execution_consistency="NA", completion="NA"
         )
         self.findings: set[Finding] = set()
+        self.paths: dict[str, Lineage] = {}
 
     def record(
         self,
@@ -47,40 +49,87 @@ class _Checks:
         if code:
             self.findings.add(Finding(rule, code, status, tuple(map(_ref, events)), changed))
 
-    def dispatch(self, attempt: Attempt, index: Index, clocks: bool) -> None:
+    def issuance(self, grant: ChainGrant, index: Index, complete: bool) -> None:
+        """Inspect delegated authority even when no request consumed it."""
+        if grant.parent_approval_id is None or grant.approval_id in self.paths:
+            return
+        path = trace_chain(grant, index)
+        self.paths[grant.approval_id] = path
+        self.record("delegation", "PASS")
+        for issue in path.violations:
+            changed = (
+                _differences(issue.child.params, issue.source.params)
+                if issue.code == "DELEGATION_PARAMS" and isinstance(issue.source, ChainGrant)
+                else ()
+            )
+            self.record("delegation", "FAIL", issue.code, issue.source, issue.child, changed=changed)
+        if path.missing is not None:
+            child = path.parents[-1] if path.parents else grant
+            for rule in ("audit", "delegation"):
+                self.record(rule, "FAIL" if complete else "UNKNOWN", "UNRESOLVED_PARENT", child)
+
+    def dispatch(self, attempt: Attempt, index: Index, clocks: bool, complete: bool) -> None:
         for rule in DISPATCH_RULES:
             self.record(rule, "PASS")
-        key = attempt.approval_id
-        grant = index.grants.get(key) if key is not None else None
-        # A recorded revocation is evidence even when the grant export is missing.
-        revoke = index.revoked.get(key) if key is not None else None
-        if clocks and revoke is not None and revoke.at <= attempt.at:
-            self.record("revocation", "FAIL", "GRANT_REVOKED", revoke, attempt)
+        key = attempt.approval_id or ""
+        grant = index.grants.get(key)
+        path = self.paths.get(key)
+
+        def fail(
+            rule: str, code: str, source: Grant | Revoke, changed: tuple[str, ...] = ()
+        ) -> None:
+            self.record(rule, "FAIL", code, source, attempt, changed=changed)
+            if path or (rule == "authorization" and "delegation" in self.rules):
+                self.record("delegation", "FAIL", code, source, attempt, changed=changed)
+
+        # Check the leaf ID and every explicit parent pointer. A visible
+        # revocation is conclusive even if the corresponding grant is absent.
+        if clocks:
+            ids = [key]
+            if path:
+                ids.extend(parent.approval_id for parent in path.parents)
+                if path.missing:
+                    ids.append(path.missing)
+            for approval_id in ids:
+                revoke = index.revoked.get(approval_id)
+                if revoke is not None and revoke.at <= attempt.at:
+                    fail("revocation", "GRANT_REVOKED", revoke)
         if grant is None:
-            # Unknown references may resolve when the decision log catches up.
-            if key is None:
+            if not key:
                 self.record("authorization", "FAIL", "NO_GRANT", attempt)
             else:
                 self.record("authorization", "UNKNOWN", "UNRESOLVED_GRANT", attempt)
             for rule in DISPATCH_RULES[1:]:
                 self.record(rule, "UNKNOWN", "UNRESOLVED_GRANT", attempt)
+            if "delegation" in self.rules:
+                self.record("delegation", "UNKNOWN", "UNRESOLVED_GRANT", attempt)
             return
         if grant.operation_id != attempt.operation_id:
-            self.record("authorization", "FAIL", "GRANT_SCOPE_MISMATCH", grant, attempt)
+            fail("authorization", "GRANT_SCOPE_MISMATCH", grant)
         if grant.actor_id != attempt.actor_id:
-            self.record("authorization", "FAIL", "ACTOR_MISMATCH", grant, attempt)
-        diff = _differences(grant.params, attempt.params)
-        if diff:
-            self.record("parameter_integrity", "FAIL", "PARAMETER_MISMATCH",
-                        grant, attempt, changed=diff)
+            fail("authorization", "ACTOR_MISMATCH", grant)
+        if path and path.violations:
+            self.record("authorization", "FAIL", "INVALID_DELEGATION", grant, attempt)
+        if path and path.missing:
+            if complete:
+                self.record("authorization", "FAIL", "UNRESOLVED_PARENT", grant, attempt)
+            for rule in DISPATCH_RULES:
+                self.record(rule, "UNKNOWN", "UNRESOLVED_PARENT", grant, attempt)
         if not clocks:
             for rule in ("authorization", "expiration", "revocation"):
                 self.record(rule, "UNKNOWN", "CLOCK_UNCERTAIN", grant, attempt)
-            return
-        if attempt.at < grant.at:
-            self.record("authorization", "FAIL", "GRANT_NOT_YET_VALID", grant, attempt)
-        if attempt.at >= grant.expires_at:
-            self.record("expiration", "FAIL", "GRANT_EXPIRED", grant, attempt)
+            if path:
+                self.record("delegation", "UNKNOWN", "CLOCK_UNCERTAIN", grant, attempt)
+        # Only the leaf names the caller. Every grant constrains the request.
+        parents = path.parents if path else ()
+        for source in (grant, *parents):
+            diff = _differences(source.params, attempt.params)
+            if diff:
+                fail("parameter_integrity", "PARAMETER_MISMATCH", source, diff)
+            if clocks and attempt.at < source.at:
+                fail("authorization", "GRANT_NOT_YET_VALID", source)
+            if clocks and attempt.at >= source.expires_at:
+                fail("expiration", "GRANT_EXPIRED", source)
 
     def committed(self, effect: Effect, origin: Attempt | None, index: Index) -> None:
         if origin is None:
@@ -90,7 +139,11 @@ class _Checks:
         grant = index.grants.get(origin.approval_id or "")
         if grant is None:
             self.record("execution_consistency", "UNKNOWN", "UNRESOLVED_GRANT", effect)
-        for source in (origin, grant):
+        path = self.paths.get(origin.approval_id or "")
+        if path and path.missing is not None:
+            self.record("execution_consistency", "UNKNOWN", "UNRESOLVED_PARENT", effect)
+        parents = path.parents if path else ()
+        for source in (origin, grant, *parents):
             if source is not None:
                 changed = _differences(source.params, effect.params)
                 if changed:
@@ -111,6 +164,13 @@ def check_operation(
     grants_complete = complete(coverage.approvals_until)
     attempts_complete = complete(coverage.attempts_until)
     effects_complete = complete(coverage.effects_until)
+    chain = evidence.policy.delegation == "chain"
+    if chain:
+        checks.rules["delegation"] = "NA"
+        if not grants_complete:
+            record("delegation", "UNKNOWN", "APPROVALS_INCOMPLETE")
+        if not attempts_complete:
+            record("delegation", "UNKNOWN", "ATTEMPTS_INCOMPLETE")
     observed = bool(op.decisions or op.attempts or op.effects)
     committed = tuple(e for e in op.effects if e.state == "committed")
     pending = any(e.state == "pending" for e in op.effects)
@@ -139,11 +199,13 @@ def check_operation(
         record("audit", "FAIL" if missing_link else "UNKNOWN", "UNLINKED_EFFECT")
 
     for decision in op.decisions:
+        if isinstance(decision, ChainGrant):
+            checks.issuance(decision, index, grants_complete)
         if isinstance(decision, Revoke) and decision.approval_id not in index.grants:
             record("audit", "FAIL" if grants_complete else "UNKNOWN", "UNRESOLVED_GRANT", decision)
 
     for attempt in op.attempts.values():
-        checks.dispatch(attempt, index, coverage.clocks_comparable)
+        checks.dispatch(attempt, index, coverage.clocks_comparable, grants_complete)
         if grants_complete and attempt.approval_id not in index.grants:
             record("authorization", "FAIL", "NO_GRANT", attempt)
             record("audit", "FAIL", "NO_GRANT", attempt)
@@ -166,6 +228,8 @@ def check_operation(
             else:
                 missing = attempts_complete
             record("audit", "FAIL" if missing else "UNKNOWN", "MISSING_ATTEMPT", effect)
+            if chain:
+                record("delegation", "UNKNOWN", "MISSING_ATTEMPT", effect)
             for rule in DISPATCH_RULES:
                 record(rule, "UNKNOWN", "MISSING_ATTEMPT", effect)
             if grants_complete:

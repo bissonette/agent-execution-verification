@@ -14,6 +14,7 @@ For changes to verdicts, include a minimal failing example, a neighboring safe c
 
 - `inputs.py` validates evidence and policy before reconstruction.
 - `reconcile.py` indexes identifiers and merges status histories.
+- `delegation.py` follows bounded parent links and validates grants at issuance.
 - `checks.py` evaluates each reconstructed operation independently.
 - `report.py` aggregates results and controls serialization.
 - `cli.py` handles local file boundaries and exit codes.

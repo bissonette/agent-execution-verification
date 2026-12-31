@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
+MAX_DELEGATION_DEPTH = 8
+
 
 class InputError(ValueError):
     """Malformed evidence or unsupported policy, distinct from a failed check."""
@@ -32,6 +34,14 @@ class Grant:
     expires_at: datetime
     params: Params
     kind: Literal["grant"] = "grant"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ChainGrant(Grant):
+    """A grant in the opt-in chain profile. Roots explicitly declare no parent."""
+
+    parent_approval_id: str | None
+    remaining_depth: int
 
 
 @dataclass(frozen=True, slots=True)
