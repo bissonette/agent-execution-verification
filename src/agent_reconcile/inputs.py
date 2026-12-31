@@ -25,6 +25,7 @@ from .models import (
     IssueCreateParams,
     IssueState,
     IssueUpdateParams,
+    LedgerEffect,
     Params,
     PartialParams,
     Policy,
@@ -370,7 +371,8 @@ def _attempt(value: object, path: str, scope: Scope, *, profile: str = "refund.v
 
 
 def _effect(value: object, path: str, scope: Scope, *, profile: str = "refund.v1") -> Effect:
-    row = _record(value, Effect, path)
+    ledger = type(value) is LedgerEffect
+    row = _record(value, LedgerEffect if ledger else Effect, path)
     state = _id(row["state"], f"{path}.state")
     observed = (
         type(value) is Effect and profile == "github.issue.update.v1"
@@ -386,7 +388,7 @@ def _effect(value: object, path: str, scope: Scope, *, profile: str = "refund.v1
         if type(value) is Effect and type(raw) is PartialParams
         else _params(raw, f"{path}.params", profile)
     )
-    return Effect(
+    result = Effect(
         event_id=_id(row["event_id"], f"{path}.event_id"),
         at=_event_time(row, path, scope),
         operation_id=_maybe_id(row["operation_id"], f"{path}.operation_id"),
@@ -395,6 +397,17 @@ def _effect(value: object, path: str, scope: Scope, *, profile: str = "refund.v1
         state=state,
         params=params,
     )
+    if type(value) is LedgerEffect:
+        step = value.resolution_us
+        if (
+            profile not in ("refund.v1", "refund.chain.v1")
+            or type(step) is not int
+            or step not in (1, 10, 100, 1_000, 10_000, 100_000, 1_000_000)
+            or result.at.microsecond % step
+        ):
+            raise InputError("INVALID_INPUT", "Invalid ledger time resolution")
+        return replace(value, at=result.at, params=result.params)
+    return result
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:

@@ -1,7 +1,7 @@
 """Policy checks over one reconstructed operation in an isolated snapshot."""
 
 from dataclasses import fields
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from .delegation import Lineage, trace_chain
 from .models import (
@@ -11,6 +11,7 @@ from .models import (
     Effect,
     Evidence,
     Grant,
+    LedgerEffect,
     PartialParams,
     Revoke,
 )
@@ -30,6 +31,13 @@ def _differences(left: ActionParams, right: ActionParams | PartialParams) -> tup
         )
     return tuple(
         f.name for f in fields(left) if getattr(left, f.name) != getattr(right, f.name)
+    )
+
+
+def _overlaps(effect: Effect, later: datetime) -> bool:
+    """Can a coarse provider timestamp also represent the later instant?"""
+    return isinstance(effect, LedgerEffect) and (
+        later - effect.at < timedelta(microseconds=effect.resolution_us)
     )
 
 
@@ -274,12 +282,18 @@ def check_operation(
             if grants_complete:
                 if earliest is None:
                     record("authorization", "FAIL", "NO_GRANT", effect)
-                elif coverage.clocks_comparable and first.at < earliest.at:
+                elif (
+                    coverage.clocks_comparable and first.at < earliest.at
+                    and not _overlaps(first, earliest.at)
+                ):
                     record("authorization", "FAIL", "GRANT_NOT_YET_VALID", earliest, first)
                 if grants and observed_change and not compatible(effect.params):
                     record("execution_consistency", "FAIL", "NO_MATCHING_GRANT", effect)
         elif coverage.clocks_comparable and first.at < origin.at:
-            record("audit", "FAIL", "EFFECT_BEFORE_DISPATCH", origin, first)
+            if _overlaps(first, origin.at):
+                record("audit", "UNKNOWN", "AMBIGUOUS_EFFECT_TIME", origin, first)
+            else:
+                record("audit", "FAIL", "EFFECT_BEFORE_DISPATCH", origin, first)
         if observed_change:
             checks.committed(effect, origin, index)
 

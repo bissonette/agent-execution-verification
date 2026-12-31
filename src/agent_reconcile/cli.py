@@ -15,6 +15,7 @@ from .inputs import load_policy
 from .models import InputError
 from .opentelemetry import read_otlp_dispatches
 from .providers import read_provider_events
+from .refunds import read_refund_ledger
 
 
 class _Parser(argparse.ArgumentParser):
@@ -30,6 +31,7 @@ class _Options:
     otlp: Path | None
     output: Path | None
     provider_events: Path | None = None
+    refund_ledger: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,9 +52,14 @@ def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
         "--otlp", type=Path, action="append",
         help="One OTLP JSON trace request. Omit attempts from the snapshot.",
     )
-    verify.add_argument(
+    external = verify.add_mutually_exclusive_group()
+    external.add_argument(
         "--provider-events", type=Path, action="append",
         help="SES or GitHub events JSON. Supply provider_context instead of effects.",
+    )
+    external.add_argument(
+        "--refund-ledger", type=Path, action="append",
+        help="Stripe or YooKassa list export. Supply provider_context instead of effects.",
     )
     verify.add_argument("--report", type=Path, action="append", help="JSON report file")
     suite = commands.add_parser(
@@ -72,7 +79,8 @@ def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
     otlp = args.otlp[0] if args.otlp else None
     output = args.report[0] if args.report else None
     provider = args.provider_events[0] if args.provider_events else None
-    return _Options(args.input[0], policy, otlp, output, provider)
+    ledger = args.refund_ledger[0] if args.refund_ledger else None
+    return _Options(args.input[0], policy, otlp, output, provider, ledger)
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -116,7 +124,8 @@ def _load_snapshot(options: _Options) -> dict[str, Any]:
         # An untrusted snapshot cannot select a local file to read.
         raise InputError("INVALID_POLICY", "An inline policy must be an object.")
     required = {"scope", "coverage", "approvals", "policy"}
-    required.add("effects" if options.provider_events is None else "provider_context")
+    external = options.provider_events or options.refund_ledger
+    required.add("effects" if external is None else "provider_context")
     if options.otlp is None:
         required.add("attempts")
     elif "expected_attempt_ids" in snapshot:
@@ -136,7 +145,8 @@ def _verify(options: _Options) -> dict[str, Any]:
     try:
         snapshot = _load_snapshot(options)
         details: dict[str, Any] = {}
-        if options.otlp is not None or options.provider_events is not None:
+        external = options.provider_events or options.refund_ledger
+        if options.otlp is not None or external is not None:
             snapshot["policy"] = load_policy(snapshot["policy"])
         if options.otlp is not None:
             batch = read_otlp_dispatches(
@@ -152,17 +162,20 @@ def _verify(options: _Options) -> dict[str, Any]:
                 "missing_count": len(batch.missing_attempt_ids),
                 "unexpected_count": len(batch.unexpected_attempt_ids),
             }
-        if options.provider_events is not None:
-            document = _load_object(options.provider_events)
-            if set(document) != {"events"} or not isinstance(document["events"], list):
-                raise InputError("INVALID_PROVIDER_EVENT", "Expected one events array")
-            export = read_provider_events(
-                document["events"],
-                scope=snapshot["scope"],
-                policy=snapshot["policy"],
-                coverage=snapshot["coverage"],
-                context=snapshot.pop("provider_context"),
-            )
+        if external is not None:
+            document = _load_object(external)
+            settings = {
+                "scope": snapshot["scope"],
+                "policy": snapshot["policy"],
+                "coverage": snapshot["coverage"],
+                "context": snapshot.pop("provider_context"),
+            }
+            if options.refund_ledger is not None:
+                export = read_refund_ledger(document, **settings)
+            else:
+                if set(document) != {"events"} or not isinstance(document["events"], list):
+                    raise InputError("INVALID_PROVIDER_EVENT", "Expected one events array")
+                export = read_provider_events(document["events"], **settings)
             snapshot.update(effects=export.effects, coverage=export.coverage)
             details["provider"] = {
                 "gaps": list(export.gaps),
@@ -242,7 +255,10 @@ def main(argv: list[str] | None = None) -> int:
         output = options.output
         if output is not None:
             _protect_inputs(
-                output, (options.source, options.policy, options.otlp, options.provider_events)
+                output, (
+                    options.source, options.policy, options.otlp,
+                    options.provider_events, options.refund_ledger,
+                )
             )
         result = _verify(options)
         content = json.dumps(result, sort_keys=True, allow_nan=False) + "\n"

@@ -4,7 +4,7 @@
 
 **Did the agent do exactly what was approved?** `agent_reconcile` compares grants, requests actually sent by a tool gateway and changes committed by an external service. Run it offline in Python, pytest or CI.
 
-[Action profiles](docs/actions.md) · [Provider events](docs/providers.md) · [CI and JUnit](docs/ci.md) · [Evidence contract](docs/contract.md) · [Synthetic benchmark](docs/benchmark.md) · [На русском](docs/quickstart-ru.md)
+[Refund ledgers](docs/refunds.md) · [Action profiles](docs/actions.md) · [Provider events](docs/providers.md) · [CI and JUnit](docs/ci.md) · [Evidence contract](docs/contract.md) · [Synthetic benchmark](docs/benchmark.md) · [На русском](docs/quickstart-ru.md)
 
 ## Did a retry issue a second refund?
 
@@ -42,6 +42,19 @@ agent-reconcile verify --input snapshots/safe.json --report result.json
 ```
 
 Without `--report` the command writes JSON to stdout. Exit code 3 means the input, configuration or report destination was invalid. The CLI uses report-local aliases for identifiers. It never writes raw parameters to the report.
+
+## Verify a Stripe or YooKassa ledger
+
+The [refund importer](docs/refunds.md) accepts saved list responses, checks pagination and reconciles each refund ID with an independent request journal. It preserves amounts in minor currency units. The following offline examples use synthetic data.
+
+```sh
+agent-reconcile verify --input examples/refunds/stripe/snapshot.json --refund-ledger examples/refunds/stripe/safe.json
+agent-reconcile verify --input examples/refunds/yookassa/snapshot.json --refund-ledger examples/refunds/yookassa/duplicate.json
+```
+
+The second command intentionally exits 1. Substitute `truncated.json` for `duplicate.json` to simulate a lost page. The importer can still see one successful refund, but the missing page makes the count uncertain.
+
+The [controlled experiment](docs/paired-refunds.md) holds approvals and gateway attempts fixed across six groups of three possible outcomes. The first page exposes all six changed amounts. In each remaining pair a safe retry and a duplicate look identical until the second page arrives. Run `python -m benchmarks.paired_refunds` to reproduce the comparison.
 
 ## Check other agent actions
 

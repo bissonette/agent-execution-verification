@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from .models import Coverage, Policy, Scope
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 Status = Literal["PASS", "UNKNOWN", "FAIL", "NA"]
 RANK: dict[Status, int] = {"NA": 0, "PASS": 1, "UNKNOWN": 2, "FAIL": 3}
 

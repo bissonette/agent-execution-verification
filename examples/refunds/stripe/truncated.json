@@ -1,0 +1,26 @@
+{
+  "provider": "stripe",
+  "account_id": "acct_ExampleShop",
+  "mode": "test",
+  "pages": [
+    {
+      "cursor": null,
+      "response": {
+        "object": "list",
+        "url": "/v1/refunds",
+        "has_more": true,
+        "data": [
+          {
+            "id": "re_Retry",
+            "object": "refund",
+            "charge": "ch_Invoice42",
+            "amount": 5000,
+            "currency": "usd",
+            "created": 1768478522,
+            "status": "succeeded"
+          }
+        ]
+      }
+    }
+  ]
+}

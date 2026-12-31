@@ -148,6 +148,13 @@ class Effect:
 
 
 @dataclass(frozen=True, slots=True)
+class LedgerEffect(Effect):
+    """The provider's creation timestamp is the lower bound of a time interval."""
+
+    resolution_us: int
+
+
+@dataclass(frozen=True, slots=True)
 class Scope:
     tenant_id: str
     provider: str

@@ -1,0 +1,52 @@
+{
+  "cases": 18,
+  "groups": 6,
+  "methods": {
+    "attempt_count": {
+      "fail": 12,
+      "false_fail": 4,
+      "false_pass": 4,
+      "pass": 6,
+      "unknown": 0
+    },
+    "reconcile_complete": {
+      "fail": 12,
+      "false_fail": 0,
+      "false_pass": 0,
+      "pass": 6,
+      "unknown": 0
+    },
+    "reconcile_partial": {
+      "fail": 6,
+      "false_fail": 0,
+      "false_pass": 0,
+      "pass": 0,
+      "unknown": 12
+    },
+    "visible_ids": {
+      "fail": 0,
+      "false_fail": 0,
+      "false_pass": 12,
+      "pass": 18,
+      "unknown": 0
+    },
+    "visible_params": {
+      "fail": 6,
+      "false_fail": 0,
+      "false_pass": 6,
+      "pass": 12,
+      "unknown": 0
+    }
+  },
+  "reconciliation_transitions": {
+    "changed_amount": {
+      "FAIL->FAIL": 6
+    },
+    "duplicate": {
+      "UNKNOWN->FAIL": 6
+    },
+    "one": {
+      "UNKNOWN->PASS": 6
+    }
+  }
+}

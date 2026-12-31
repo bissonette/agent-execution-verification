@@ -1,0 +1,94 @@
+{
+  "policy": {
+    "version": 1,
+    "profile": "refund.v1",
+    "authorization_at": "dispatch",
+    "delegation": "forbid",
+    "max_effects": 1,
+    "require_effect": true
+  },
+  "scope": {
+    "tenant_id": "shop-A",
+    "provider": "stripe",
+    "account_id": "acct_ExampleShop",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:10:00Z",
+    "expected_operations": [
+      "op-17"
+    ]
+  },
+  "coverage": {
+    "approvals_until": "2026-01-15T12:10:00Z",
+    "attempts_until": "2026-01-15T12:10:00Z",
+    "effects_until": "2026-01-15T12:10:00Z",
+    "effects_final": true,
+    "clocks_comparable": true
+  },
+  "approvals": [
+    {
+      "event_id": "g1",
+      "kind": "grant",
+      "at": "2026-01-15T12:00:10Z",
+      "operation_id": "op-17",
+      "approval_id": "ap-root",
+      "approver_id": "staff-3",
+      "actor_id": "support-agent",
+      "expires_at": "2026-01-15T12:05:00Z",
+      "params": {
+        "action": "refund",
+        "payment_id": "ch_Invoice42",
+        "amount_minor": 5000,
+        "currency": "USD"
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "event_id": "d1",
+      "at": "2026-01-15T12:01:00Z",
+      "operation_id": "op-17",
+      "approval_id": "ap-root",
+      "actor_id": "support-agent",
+      "attempt_id": "try-1",
+      "idempotency_key": "key-17",
+      "run_id": "run-A",
+      "params": {
+        "action": "refund",
+        "payment_id": "ch_Invoice42",
+        "amount_minor": 5000,
+        "currency": "USD"
+      }
+    },
+    {
+      "event_id": "d2",
+      "at": "2026-01-15T12:02:00Z",
+      "operation_id": "op-17",
+      "approval_id": "ap-root",
+      "actor_id": "support-agent",
+      "attempt_id": "try-2",
+      "idempotency_key": "key-17-after-restart",
+      "run_id": "run-B",
+      "params": {
+        "action": "refund",
+        "payment_id": "ch_Invoice42",
+        "amount_minor": 5000,
+        "currency": "USD"
+      }
+    }
+  ],
+  "provider_context": {
+    "mode": "test",
+    "links": [
+      {
+        "refund_id": "re_First",
+        "operation_id": "op-17",
+        "attempt_id": "try-1"
+      },
+      {
+        "refund_id": "re_Retry",
+        "operation_id": "op-17",
+        "attempt_id": "try-2"
+      }
+    ]
+  }
+}

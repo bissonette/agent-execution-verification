@@ -36,6 +36,8 @@ jobs:
         run: |
           python -m benchmarks.refund_benchmark --seed 42 --cases 1000 --json > "$RUNNER_TEMP/observed.json"
           diff -u benchmarks/reference.json "$RUNNER_TEMP/observed.json"
+          python -m benchmarks.paired_refunds > "$RUNNER_TEMP/paired.json"
+          diff -u benchmarks/paired_reference.json "$RUNNER_TEMP/paired.json"
       - name: Build and verify the installed wheel
         if: ${{ !cancelled() && matrix.python == '3.12' }}
         run: |
@@ -46,6 +48,18 @@ jobs:
           .venv-wheel/bin/agent-reconcile verify --input snapshots/safe.json --report result.json
           .venv-wheel/bin/agent-reconcile verify --input examples/delegated-refund.json --report chain.json
           .venv-wheel/bin/agent-reconcile verify --input examples/otel/snapshot.json --otlp examples/otel/traces.json --report telemetry.json
+          for provider in stripe yookassa; do
+            dir="examples/refunds/$provider"
+            for scenario in safe duplicate truncated; do
+              status=0
+              .venv-wheel/bin/agent-reconcile verify --input "$dir/snapshot.json" --refund-ledger "$dir/$scenario.json" --report "$provider-$scenario.json" || status=$?
+              case "$scenario" in
+                safe) test "$status" = 0 ;;
+                duplicate) test "$status" = 1 ;;
+                truncated) test "$status" = 2 ;;
+              esac
+            done
+          done
           for action in issue-create issue-update; do
             dir="examples/providers/$action"
             .venv-wheel/bin/agent-reconcile verify --input "$dir/snapshot.json" --provider-events "$dir/events.json" --report "$action.json"
