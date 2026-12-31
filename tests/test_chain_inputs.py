@@ -16,16 +16,16 @@ from agent_reconcile.openai_agents import bind_refund
 
 START = datetime(2026, 1, 15, 12, tzinfo=UTC)
 SCOPE = Scope("shop", "provider", "account", START, START + timedelta(hours=1), ("op",))
-_BASE: dict[str, Any] = dict(
-    event_id="e1",
-    at=START,
-    operation_id="op",
-    approval_id="root",
-    approver_id="human",
-    actor_id="supervisor",
-    expires_at=SCOPE.end,
-    params=Params("refund", "payment", 500, "USD"),
-)
+_BASE: dict[str, Any] = {
+    "event_id": "e1",
+    "at": START,
+    "operation_id": "op",
+    "approval_id": "root",
+    "approver_id": "human",
+    "actor_id": "supervisor",
+    "expires_at": SCOPE.end,
+    "params": Params("refund", "payment", 500, "USD"),
+}
 DIRECT = Grant(**_BASE)
 CHAIN = Policy(profile="refund.chain.v1", delegation="chain")
 ROOT = ChainGrant(**_BASE, parent_approval_id=None, remaining_depth=MAX_DELEGATION_DEPTH)

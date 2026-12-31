@@ -111,10 +111,10 @@ class _Checks:
         if path and path.violations:
             self.record("authorization", "FAIL", "INVALID_DELEGATION", grant, attempt)
         if path and path.missing:
-            if complete:
-                self.record("authorization", "FAIL", "UNRESOLVED_PARENT", grant, attempt)
             for rule in DISPATCH_RULES:
-                self.record(rule, "UNKNOWN", "UNRESOLVED_PARENT", grant, attempt)
+                disproved = complete and rule == "authorization"
+                self.record(rule, "FAIL" if disproved else "UNKNOWN",
+                            "UNRESOLVED_PARENT", grant, attempt)
         if not clocks:
             for rule in ("authorization", "expiration", "revocation"):
                 self.record(rule, "UNKNOWN", "CLOCK_UNCERTAIN", grant, attempt)

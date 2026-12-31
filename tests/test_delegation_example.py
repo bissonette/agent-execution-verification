@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -73,3 +74,36 @@ class DelegatedRefundExampleTests(unittest.TestCase):
         self.assertEqual(operation["rules"]["delegation"], "PASS")
         self.assertEqual(operation["rules"]["idempotency"], "FAIL")
         self.assertEqual(operation["min_committed"], 2)
+
+    def test_revocation_at_every_second_of_the_example_window(self) -> None:
+        # Independent timeline of the example, in seconds since 12:00 UTC.
+        # Each pair gives the last descendant grant and the last dispatch.
+        deadlines = {
+            "ap-root": (90, 120),
+            "ap-lead": (90, 120),
+            "ap-worker-1": (-1, 60),
+            "ap-worker-2": (-1, 120),
+        }
+        start = datetime.fromisoformat(self.snapshot["scope"]["start"])
+        original = self.snapshot["approvals"]
+        for key, (issued, sent) in deadlines.items():
+            for second in range(600):
+                revoke = {
+                    "event_id": "rev",
+                    "at": (start + timedelta(seconds=second)).isoformat(),
+                    "kind": "revoke",
+                    "operation_id": "op-17",
+                    "approval_id": key,
+                }
+                self.snapshot["approvals"] = [*original, revoke]
+                for clocks in (True, False):
+                    self.snapshot["coverage"]["clocks_comparable"] = clocks
+                    if clocks:
+                        expected = "FAIL" if second <= sent else "PASS"
+                    else:
+                        # The approval service can still order its own decisions.
+                        expected = "FAIL" if second <= issued else "UNKNOWN"
+                    report = verify_execution(**self.snapshot)
+                    case = (key, second, clocks)
+                    self.assertEqual(report.verdict, expected, case)
+                    self.assertEqual(dict(report.operations[0].rules)["delegation"], expected, case)

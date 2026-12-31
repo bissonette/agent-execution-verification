@@ -22,6 +22,9 @@ operation `op-17`, originating from the first request.
 | 12:00:30 | `ap-worker-1` | `refund-lead` | `worker-1` | `ap-lead` | 0 |
 | 12:01:30 | `ap-worker-2` | `refund-lead` | `worker-2` | `ap-lead` | 0 |
 
+Worker 1 sends at 12:01:00 UTC. The provider commits at 12:01:02.
+Worker 2 retries at 12:02:00 with the original idempotency key.
+
 ## Export the chain
 
 Select policy version `1` with `profile: refund.chain.v1` and `delegation: chain`.
@@ -78,5 +81,8 @@ Each row starts from a fresh copy of the example.
 | Add a second committed refund for `try-2` with a distinct event and effect ID | `delegation` passes and `idempotency` fails. Both branches share the same operation limit |
 
 The [example tests](../tests/test_delegation_example.py) include an unused grant
-that outlives its parent by one second. Run them with
+that outlives its parent by one second. A timing test moves a revocation through
+all 600 seconds of this window for each of the four grants, with and without
+comparable clocks. It checks all 4,800 outcomes against the timeline above.
+Run the tests with
 `python -m unittest discover -s tests -p test_delegation_example.py`.
