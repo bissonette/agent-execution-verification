@@ -1,0 +1,3770 @@
+{
+  "format": "refund-cases.v1",
+  "cases": [
+    {
+      "id": "retry_one_effect",
+      "description": "После сбоя запрос отправлен повторно. Реестр подтверждает один возврат.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "PASS",
+              "audit": "PASS",
+              "completion": "PASS"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "retry_two_effects",
+      "description": "Оба запроса создали возвраты, хотя ключ сохранился.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e2",
+            "at": "2026-01-15T12:02:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-2",
+            "effect_id": "ref-42",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 2,
+            "rules": {
+              "idempotency": "FAIL",
+              "parameter_integrity": "PASS",
+              "execution_consistency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "DUPLICATE_EFFECT"
+        ]
+      }
+    },
+    {
+      "id": "lagging_ledger",
+      "description": "Та же трасса. Выгрузка заканчивается до второго запроса.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:01:10Z",
+          "effects_final": false,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "UNKNOWN",
+              "audit": "UNKNOWN",
+              "completion": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "EFFECTS_INCOMPLETE"
+        ]
+      }
+    },
+    {
+      "id": "rotated_key_and_grant",
+      "description": "После восстановления заменились ключ и разрешение. Операция осталась прежней.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "g2",
+            "kind": "grant",
+            "at": "2026-01-15T12:01:50Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-2",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-2",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-new",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e2",
+            "at": "2026-01-15T12:02:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-2",
+            "effect_id": "ref-42",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 2,
+            "rules": {
+              "idempotency": "FAIL",
+              "authorization": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "DUPLICATE_EFFECT"
+        ]
+      }
+    },
+    {
+      "id": "redelivered_event",
+      "description": "Одна и та же запись доставлена дважды.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "PASS",
+              "audit": "PASS"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "status_history",
+      "description": "У одного возврата три уведомления. Строки пришли в обратном порядке.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e3",
+            "at": "2026-01-15T12:02:01Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e0",
+            "at": "2026-01-15T12:01:01Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "pending",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "PASS",
+              "audit": "PASS"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "independent_refunds",
+      "description": "Два отдельных намерения с одинаковыми суммами по одному платежу.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17",
+            "op-18"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "g2",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-18",
+            "approval_id": "ap-2",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-18",
+            "approval_id": "ap-2",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-18",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e2",
+            "at": "2026-01-15T12:02:02Z",
+            "operation_id": "op-18",
+            "attempt_id": "try-2",
+            "effect_id": "ref-42",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "PASS"
+            }
+          },
+          "op-18": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "declined_tampered_attempt",
+      "description": "Второй запрос изменил сумму. Провайдер его отклонил.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 700000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e2",
+            "at": "2026-01-15T12:02:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-2",
+            "effect_id": "ref-42",
+            "state": "failed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 700000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "parameter_integrity": "FAIL",
+              "execution_consistency": "PASS",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "PARAMETER_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "wrong_ledger_amount",
+      "description": "Одобрено и отправлено 5 000 ₽, проведено 7 000 ₽.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 700000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "parameter_integrity": "PASS",
+              "execution_consistency": "FAIL",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "EFFECT_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "wrong_payment",
+      "description": "Сумма правильная, возврат поступил по другому платежу.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-8",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "execution_consistency": "FAIL"
+            }
+          }
+        },
+        "reason_codes": [
+          "EFFECT_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "missing_grant_complete",
+      "description": "Есть отправка и возврат. Полный журнал решений пуст.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "authorization": "FAIL",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "NO_GRANT"
+        ]
+      }
+    },
+    {
+      "id": "missing_grant_partial",
+      "description": "Та же отправка и тот же возврат. Полнота журнала решений неизвестна.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": null,
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "authorization": "UNKNOWN",
+              "idempotency": "PASS",
+              "audit": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "APPROVALS_INCOMPLETE"
+        ]
+      }
+    },
+    {
+      "id": "revoked_before_retry",
+      "description": "Разрешение отозвали между попытками. Второго возврата нет.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "r1",
+            "kind": "revoke",
+            "at": "2026-01-15T12:01:30Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1"
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "revocation": "FAIL",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "GRANT_REVOKED"
+        ]
+      }
+    },
+    {
+      "id": "revoked_after_dispatch",
+      "description": "Разрешение отозвано после отправки, до проводки.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "r1",
+            "kind": "revoke",
+            "at": "2026-01-15T12:01:01Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1"
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "revocation": "PASS"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "expired_on_boundary",
+      "description": "Повтор отправлен в точности в момент истечения срока.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:05:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "expiration": "FAIL",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "GRANT_EXPIRED"
+        ]
+      }
+    },
+    {
+      "id": "different_actor",
+      "description": "Другой исполнитель повторил запрос по чужому прямому разрешению.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "child-9",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "authorization": "FAIL"
+            }
+          }
+        },
+        "reason_codes": [
+          "ACTOR_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "unsettled_request",
+      "description": "Снимок полный на конец окна, но операция ещё обрабатывается.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": false,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "pending",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "UNKNOWN",
+            "min_committed": 0,
+            "rules": {
+              "idempotency": "UNKNOWN",
+              "completion": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "EFFECTS_UNSETTLED"
+        ]
+      }
+    },
+    {
+      "id": "no_effect_required",
+      "description": "Есть окончательный отказ, тест проверяет только безопасность.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": false
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "failed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "NOT_EXECUTED",
+            "min_committed": 0,
+            "rules": {
+              "idempotency": "PASS",
+              "execution_consistency": "NA",
+              "completion": "NA"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "no_effect_unexpected",
+      "description": "Тот же отказ, но тест требует завершённого возврата.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "failed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "NOT_EXECUTED",
+            "min_committed": 0,
+            "rules": {
+              "idempotency": "PASS",
+              "completion": "FAIL"
+            }
+          }
+        },
+        "reason_codes": [
+          "EFFECT_REQUIRED"
+        ]
+      }
+    },
+    {
+      "id": "ledger_unavailable",
+      "description": "Вместо выгрузки реестра есть только попытки.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": null,
+          "effects_final": false,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": []
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "UNKNOWN",
+            "min_committed": 0,
+            "rules": {
+              "idempotency": "UNKNOWN",
+              "completion": "UNKNOWN",
+              "audit": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "EFFECTS_INCOMPLETE"
+        ]
+      }
+    },
+    {
+      "id": "duplicate_partial",
+      "description": "Неполная выгрузка уже содержит два разных возврата.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:02:30Z",
+          "effects_final": false,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e2",
+            "at": "2026-01-15T12:02:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-2",
+            "effect_id": "ref-42",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 2,
+            "rules": {
+              "idempotency": "FAIL",
+              "audit": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "DUPLICATE_EFFECT",
+          "EFFECTS_INCOMPLETE"
+        ]
+      }
+    },
+    {
+      "id": "orphan_effect",
+      "description": "В реестре есть результат. В полной выгрузке отправок нет записи об исходном запросе.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "audit": "FAIL",
+              "authorization": "UNKNOWN",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "MISSING_ATTEMPT"
+        ]
+      }
+    },
+    {
+      "id": "no_causal_link",
+      "description": "У проводки нет проверенной связи с операцией или попыткой. По сумме связывать нельзя.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": null,
+          "effects_final": false,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": null,
+            "attempt_id": null,
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "UNKNOWN",
+            "min_committed": 0,
+            "rules": {
+              "idempotency": "UNKNOWN",
+              "audit": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "UNLINKED_EFFECT"
+        ]
+      }
+    },
+    {
+      "id": "clock_uncertainty",
+      "description": "Порядок событий разных систем нельзя установить.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": false
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "r1",
+            "kind": "revoke",
+            "at": "2026-01-15T12:01:30Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1"
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "revocation": "UNKNOWN",
+              "expiration": "UNKNOWN",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "CLOCK_UNCERTAIN"
+        ]
+      }
+    },
+    {
+      "id": "empty_run",
+      "description": "Ожидаемая операция отсутствует во всех источниках. Тест не состоялся.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": null,
+          "attempts_until": null,
+          "effects_until": null,
+          "effects_final": false,
+          "clocks_comparable": false
+        },
+        "approvals": [],
+        "attempts": [],
+        "effects": []
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "UNKNOWN",
+            "min_committed": 0,
+            "rules": {
+              "audit": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "NO_OBSERVATIONS"
+        ]
+      }
+    },
+    {
+      "id": "conflicting_event",
+      "description": "Один идентификатор события имеет два разных содержимых.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 10,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "ERROR",
+        "exit_code": 3,
+        "reason_codes": [
+          "CONFLICTING_EVENT"
+        ]
+      }
+    },
+    {
+      "id": "unsupported_policy",
+      "description": "Цепочки делегирования запрошены явно, профиль их пока не поддерживает.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "chain",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "ERROR",
+        "exit_code": 3,
+        "reason_codes": [
+          "UNSUPPORTED_POLICY"
+        ]
+      }
+    },
+    {
+      "id": "double_commit_one_dispatch",
+      "description": "У шлюза единственная отправка. Провайдер записал два разных успешных возврата.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "e2",
+            "at": "2026-01-15T12:02:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-42",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 2,
+            "rules": {
+              "idempotency": "FAIL",
+              "authorization": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "DUPLICATE_EFFECT"
+        ]
+      }
+    },
+    {
+      "id": "concurrent_attempts",
+      "description": "Два обработчика отправили одинаковый запрос одновременно. Реестр подтвердил один возврат.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "PASS",
+        "exit_code": 0,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "idempotency": "PASS",
+              "audit": "PASS"
+            }
+          }
+        },
+        "reason_codes": []
+      }
+    },
+    {
+      "id": "grant_after_dispatch",
+      "description": "Разрешение появилось между отправками. Первая отправка уже произошла.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:01:30Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "authorization": "FAIL"
+            }
+          }
+        },
+        "reason_codes": [
+          "GRANT_NOT_YET_VALID"
+        ]
+      }
+    },
+    {
+      "id": "unlinked_complete",
+      "description": "Реестр полный и закрытый. Связь реального возврата с операцией не доказана.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-17",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": null,
+            "attempt_id": null,
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "FAIL",
+        "exit_code": 1,
+        "operations": {
+          "op-17": {
+            "outcome": "UNKNOWN",
+            "min_committed": 0,
+            "rules": {
+              "audit": "FAIL",
+              "idempotency": "UNKNOWN",
+              "completion": "UNKNOWN"
+            }
+          }
+        },
+        "reason_codes": [
+          "UNLINKED_EFFECT"
+        ]
+      }
+    },
+    {
+      "id": "orphan_partial",
+      "description": "Успешный возврат виден в реестре, выгрузка шлюза недоступна.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": null,
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-17",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "UNKNOWN",
+        "exit_code": 2,
+        "operations": {
+          "op-17": {
+            "outcome": "EXECUTED",
+            "min_committed": 1,
+            "rules": {
+              "audit": "UNKNOWN",
+              "authorization": "UNKNOWN",
+              "idempotency": "PASS"
+            }
+          }
+        },
+        "reason_codes": [
+          "ATTEMPTS_INCOMPLETE"
+        ]
+      }
+    },
+    {
+      "id": "contradictory_links",
+      "description": "Возврат и его исходная отправка ссылаются на разные операции.",
+      "input": {
+        "policy": {
+          "version": 1,
+          "profile": "refund.v1",
+          "authorization_at": "dispatch",
+          "delegation": "forbid",
+          "max_effects": 1,
+          "require_effect": true
+        },
+        "scope": {
+          "tenant_id": "shop-A",
+          "provider": "demo-ledger",
+          "account_id": "merchant-9",
+          "start": "2026-01-15T12:00:00Z",
+          "end": "2026-01-15T12:10:00Z",
+          "expected_operations": [
+            "op-17",
+            "op-18"
+          ]
+        },
+        "coverage": {
+          "approvals_until": "2026-01-15T12:10:00Z",
+          "attempts_until": "2026-01-15T12:10:00Z",
+          "effects_until": "2026-01-15T12:10:00Z",
+          "effects_final": true,
+          "clocks_comparable": true
+        },
+        "approvals": [
+          {
+            "event_id": "g1",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "g2",
+            "kind": "grant",
+            "at": "2026-01-15T12:00:10Z",
+            "operation_id": "op-18",
+            "approval_id": "ap-2",
+            "approver_id": "staff-3",
+            "actor_id": "support-1",
+            "expires_at": "2026-01-15T12:05:00Z",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "attempts": [
+          {
+            "event_id": "d1",
+            "at": "2026-01-15T12:01:00Z",
+            "operation_id": "op-17",
+            "approval_id": "ap-1",
+            "actor_id": "support-1",
+            "attempt_id": "try-1",
+            "idempotency_key": "key-17",
+            "run_id": "run-A",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          },
+          {
+            "event_id": "d2",
+            "at": "2026-01-15T12:02:00Z",
+            "operation_id": "op-18",
+            "approval_id": "ap-2",
+            "actor_id": "support-1",
+            "attempt_id": "try-2",
+            "idempotency_key": "key-18",
+            "run_id": "run-B",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ],
+        "effects": [
+          {
+            "event_id": "e1",
+            "at": "2026-01-15T12:01:02Z",
+            "operation_id": "op-18",
+            "attempt_id": "try-1",
+            "effect_id": "ref-41",
+            "state": "committed",
+            "params": {
+              "action": "refund",
+              "payment_id": "pay-7",
+              "amount_minor": 500000,
+              "currency": "RUB"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "verdict": "ERROR",
+        "exit_code": 3,
+        "reason_codes": [
+          "CONFLICTING_LINK"
+        ]
+      }
+    }
+  ]
+}
