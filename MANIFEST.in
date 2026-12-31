@@ -2,3 +2,4 @@ include refund-cases.json Agent-Execution-Verification.md SECURITY.md CONTRIBUTI
 recursive-include docs *.md
 recursive-include examples *.py *.json *.yaml
 recursive-include tests *.py
+recursive-include benchmarks *.py *.json

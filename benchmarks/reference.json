@@ -1,0 +1,116 @@
+{
+  "after_complete_export": {
+    "FAIL": 89,
+    "PASS": 238,
+    "UNKNOWN": 0
+  },
+  "cases": 1000,
+  "groups": {
+    "all": {
+      "cases": 1000,
+      "duplicates": 512,
+      "hidden_duplicates": 89,
+      "inconclusive": 327,
+      "methods": {
+        "attempt_count": {
+          "failed": 766,
+          "false_fail": 268,
+          "false_pass": 14,
+          "passed": 234,
+          "unjustified_pass": 111,
+          "unknown": 0
+        },
+        "idempotency": {
+          "failed": 423,
+          "false_fail": 0,
+          "false_pass": 0,
+          "passed": 250,
+          "unjustified_pass": 0,
+          "unknown": 327
+        },
+        "visible_commits": {
+          "failed": 423,
+          "false_fail": 0,
+          "false_pass": 89,
+          "passed": 577,
+          "unjustified_pass": 327,
+          "unknown": 0
+        }
+      },
+      "safe": 488
+    },
+    "complete": {
+      "cases": 504,
+      "duplicates": 254,
+      "hidden_duplicates": 0,
+      "inconclusive": 0,
+      "methods": {
+        "attempt_count": {
+          "failed": 385,
+          "false_fail": 139,
+          "false_pass": 8,
+          "passed": 119,
+          "unjustified_pass": 0,
+          "unknown": 0
+        },
+        "idempotency": {
+          "failed": 254,
+          "false_fail": 0,
+          "false_pass": 0,
+          "passed": 250,
+          "unjustified_pass": 0,
+          "unknown": 0
+        },
+        "visible_commits": {
+          "failed": 254,
+          "false_fail": 0,
+          "false_pass": 0,
+          "passed": 250,
+          "unjustified_pass": 0,
+          "unknown": 0
+        }
+      },
+      "safe": 250
+    },
+    "partial": {
+      "cases": 496,
+      "duplicates": 258,
+      "hidden_duplicates": 89,
+      "inconclusive": 327,
+      "methods": {
+        "attempt_count": {
+          "failed": 381,
+          "false_fail": 129,
+          "false_pass": 6,
+          "passed": 115,
+          "unjustified_pass": 111,
+          "unknown": 0
+        },
+        "idempotency": {
+          "failed": 169,
+          "false_fail": 0,
+          "false_pass": 0,
+          "passed": 0,
+          "unjustified_pass": 0,
+          "unknown": 327
+        },
+        "visible_commits": {
+          "failed": 169,
+          "false_fail": 0,
+          "false_pass": 89,
+          "passed": 327,
+          "unjustified_pass": 327,
+          "unknown": 0
+        }
+      },
+      "safe": 238
+    }
+  },
+  "observations": {
+    "complete": 504,
+    "delayed": 169,
+    "sampled": 159,
+    "unconfirmed": 168
+  },
+  "seed": 42
+}

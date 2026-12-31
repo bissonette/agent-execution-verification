@@ -39,6 +39,25 @@ agent-reconcile verify --input snapshots/safe.json --report result.json
 
 Without `--report` the command writes JSON to stdout. Exit code 3 means the input, configuration or report destination was invalid. The CLI uses report-local aliases for identifiers. It never writes raw parameters to the report.
 
+## OpenAI Agents SDK
+
+The [SDK example](docs/openai-agents.md) pauses a scripted refund for approval, stores the approved `RunState` and restores it twice. It also checks rejection and a retry that changes the amount by one minor unit. All payments use a local SQLite test ledger.
+
+```sh
+python -m pip install ".[openai]"
+python -m examples.openai_refund
+```
+
+## What if a ledger entry arrives late?
+
+In a [reproducible synthetic experiment](docs/benchmark.md), counting visible refunds alone incorrectly cleared 89 duplicate operations out of 1,000 trials. The verifier returned UNKNOWN in 327 trials. After a complete ledger export, 89 of those failed and 238 passed. The second check only reads records. It never requests another payment.
+
+```sh
+python -m benchmarks.refund_benchmark --seed 42 --cases 1000
+```
+
+These are simulated outcomes under explicit assumptions about coverage and stable IDs. They do not measure production incident rates or live model behavior.
+
 ## Use from Python or pytest
 
 ```python

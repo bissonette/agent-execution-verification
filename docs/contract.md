@@ -34,6 +34,8 @@ Each attempt is a physical dispatch. An effect's attempt ID identifies the **ori
 
 A provider record can be counted when it has a trusted operation ID, or a reference to a uniquely identifiable dispatch. If the origin is unknown, the audit and authorization checks may still fail or remain uncertain. The verifier never infers a link from price, timestamp, key or payment ID alone.
 
+When a gateway export is missing, two provider objects may still share a trustworthy origin. A confirmed attempt-to-operation link on one object can locate the other, even when the link is distributed across status notifications. Conflicting links are rejected. Inferring operation membership never fabricates a gateway dispatch or a grant. A complete approval log can sometimes rule out every possible grant for an otherwise unlinked dispatch.
+
 ## Coverage and decisions
 
 The optional fields of the required `coverage` object are as follows.

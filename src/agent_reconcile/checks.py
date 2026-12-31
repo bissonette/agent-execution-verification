@@ -150,17 +150,32 @@ def check_operation(
         if not grants_complete:
             record("revocation", "UNKNOWN", "APPROVALS_INCOMPLETE", attempt)
 
-    has_grant = any(isinstance(d, Grant) for d in op.decisions)
+    # A missing dispatch cannot identify a grant. A complete approval log can
+    # still exclude *every* grant, without choosing one by value or timestamp.
+    grants = [d for d in op.decisions if isinstance(d, Grant)]
+    earliest = min(grants, key=lambda g: g.at, default=None)
+    approved_params = {g.params for g in grants}
     for effect in op.effects:
         origin = op.attempts.get(effect.attempt_id or "")
+        first = index.first_events[effect.effect_id]
         if origin is None:
-            record("audit", "FAIL" if attempts_complete else "UNKNOWN", "MISSING_ATTEMPT", effect)
+            # A late provider notification may supply a missing origin ID.
+            # An explicit ID, however, must exist in a complete gateway log.
+            if effect.attempt_id is None:
+                missing = effects_complete or (attempts_complete and not op.attempts)
+            else:
+                missing = attempts_complete
+            record("audit", "FAIL" if missing else "UNKNOWN", "MISSING_ATTEMPT", effect)
             for rule in DISPATCH_RULES:
                 record(rule, "UNKNOWN", "MISSING_ATTEMPT", effect)
-            if grants_complete and not has_grant:
-                record("authorization", "FAIL", "NO_GRANT", effect)
+            if grants_complete:
+                if earliest is None:
+                    record("authorization", "FAIL", "NO_GRANT", effect)
+                elif coverage.clocks_comparable and first.at < earliest.at:
+                    record("authorization", "FAIL", "GRANT_NOT_YET_VALID", earliest, first)
+                if grants and effect.state == "committed" and effect.params not in approved_params:
+                    record("execution_consistency", "FAIL", "NO_MATCHING_GRANT", effect)
         elif coverage.clocks_comparable:
-            first = index.first_events[effect.effect_id]
             if first.at < origin.at:
                 record("audit", "FAIL", "EFFECT_BEFORE_DISPATCH", origin, first)
         if effect.state == "committed":

@@ -41,13 +41,10 @@ def _one_id(values: set[str]) -> str | None:
     return next(iter(values), None)
 
 
-def _resolve(history: list[Effect], attempts: dict[str, Attempt]) -> Effect:
+def _resolve(history: list[Effect]) -> Effect:
     """Merge a refund's status history, retaining its original dispatch identity."""
     origin = _one_id({e.attempt_id for e in history if e.attempt_id is not None})
-    operations = {e.operation_id for e in history if e.operation_id is not None}
-    if origin is not None and origin in attempts:
-        operations.add(attempts[origin].operation_id)
-    operation_id = _one_id(operations)
+    operation_id = _one_id({e.operation_id for e in history if e.operation_id is not None})
     first = history[0]
     terminal: Effect | None = None
     for event in history:
@@ -61,6 +58,18 @@ def _resolve(history: list[Effect], attempts: dict[str, Attempt]) -> Effect:
         if event.state != "pending" and terminal is None:
             terminal = event
     return replace(terminal or first, operation_id=operation_id, attempt_id=origin)
+
+
+def _dispatch_links(attempts: dict[str, Attempt], effects: list[Effect]) -> dict[str, str]:
+    """Validate all dispatch-to-operation links before propagating any of them."""
+    links = {key: attempt.operation_id for key, attempt in attempts.items()}
+    for effect in effects:
+        key, operation = effect.attempt_id, effect.operation_id
+        if key is None or operation is None:
+            continue
+        if links.setdefault(key, operation) != operation:
+            raise InputError("CONFLICTING_LINK", "One dispatch identifies two operations")
+    return links
 
 
 def reconcile(evidence: Evidence) -> Index:
@@ -95,13 +104,20 @@ def reconcile(evidence: Evidence) -> Index:
     histories: dict[str, list[Effect]] = defaultdict(list)
     for event in _unique(evidence.effects):
         histories[event.effect_id].append(event)
+    # A provider may expose each half of a link in a different notification.
+    # A trusted pair then identifies sibling refunds from the same dispatch,
+    # even if the gateway export is missing. It never creates a gateway record.
+    effects = [_resolve(histories[key]) for key in sorted(histories)]
+    links = _dispatch_links(attempts, effects)
     unlinked: list[Effect] = []
-    for key in sorted(histories):
-        effect = _resolve(histories[key], attempts)
+    for effect in effects:
+        if effect.operation_id is None and effect.attempt_id is not None:
+            effect = replace(effect, operation_id=links.get(effect.attempt_id))
         if effect.operation_id is None:
             unlinked.append(effect)
         else:
-            ops.setdefault(effect.operation_id, Operation(effect.operation_id)).effects.append(effect)
+            op = ops.setdefault(effect.operation_id, Operation(effect.operation_id))
+            op.effects.append(effect)
     return Index(
         ops, grants, revoked, unlinked,
         first_events={key: history[0] for key, history in histories.items()},

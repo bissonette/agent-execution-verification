@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
   workflow_dispatch:
 
@@ -31,6 +31,11 @@ jobs:
       - name: Check types
         if: ${{ !cancelled() && matrix.python == '3.12' }}
         run: python -m mypy src
+      - name: Reproduce the synthetic benchmark
+        if: ${{ !cancelled() && matrix.python == '3.12' }}
+        run: |
+          python -m benchmarks.refund_benchmark --seed 42 --cases 1000 --json > "$RUNNER_TEMP/observed.json"
+          diff -u benchmarks/reference.json "$RUNNER_TEMP/observed.json"
       - name: Build and verify the installed wheel
         if: ${{ !cancelled() && matrix.python == '3.12' }}
         run: |
@@ -39,3 +44,21 @@ jobs:
           .venv-wheel/bin/python -m pip install --no-deps dist/*.whl
           .venv-wheel/bin/python examples/refund_restart.py --output-dir snapshots
           .venv-wheel/bin/agent-reconcile verify --input snapshots/safe.json --report result.json
+
+  openai-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the package and pinned SDK
+        run: python -m pip install ".[openai]" "pytest>=8.4,<10" pytest-socket
+      - name: Exercise the real SDK without network access
+        run: |
+          python -c "from agents.testing import ScriptedModel"
+          python -m pytest -q --disable-socket --allow-unix-socket tests/test_openai_live_sdk.py
+          python -m examples.openai_refund

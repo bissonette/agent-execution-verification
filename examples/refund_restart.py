@@ -37,6 +37,20 @@ def _handler(checkpoint: Path, channel: Connection, crash: bool) -> None:
         checkpoint.write_text(json.dumps(state), encoding="utf-8")
 
 
+def _create_ledger(path: Path) -> None:
+    """Create an independent provider ledger, including for runs with no dispatch."""
+    with closing(sqlite3.connect(path)) as ledger, ledger:
+        ledger.execute("CREATE TABLE refunds (token TEXT PRIMARY KEY, at TEXT, event TEXT)")
+
+
+def _read_refunds(path: Path, until: str) -> list[dict[str, Any]]:
+    """A fresh read-only connection can see only durable provider records."""
+    uri = path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as ledger:
+        rows = ledger.execute("SELECT event FROM refunds WHERE at < ? ORDER BY at", (until,))
+        return [json.loads(row[0]) for row in rows]
+
+
 def _refund(path: Path, attempt: dict[str, Any], tick: int, *, deduplicate: bool) -> str:
     """Simulate a provider that honors the key or treats each request as new."""
     token = attempt["idempotency_key"] if deduplicate else attempt["attempt_id"]
@@ -50,9 +64,6 @@ def _refund(path: Path, attempt: dict[str, Any], tick: int, *, deduplicate: bool
         "params": attempt["params"],
     }
     with closing(sqlite3.connect(path)) as ledger, ledger:
-        ledger.execute(
-            "CREATE TABLE IF NOT EXISTS refunds (token TEXT PRIMARY KEY, at TEXT, event TEXT)"
-        )
         ledger.execute(
             "INSERT INTO refunds VALUES (?, ?, ?) ON CONFLICT(token) DO NOTHING",
             (token, effect["at"], json.dumps(effect)),
@@ -102,9 +113,9 @@ def _dispatch(root: Path, tick: int, *, deduplicate: bool) -> None:
         raise RuntimeError("The new handler did not save the reply")
 
 
-def snapshot(mode: Mode) -> dict[str, Any]:
-    """Run two fresh processes and export only independently observed evidence."""
-    grant = {
+def _grant() -> dict[str, Any]:
+    """A test reviewer authorizes a fixed payment and amount outside the agent."""
+    return {
         "event_id": "g1",
         "kind": "grant",
         "at": "2026-01-15T12:00:10Z",
@@ -120,26 +131,14 @@ def snapshot(mode: Mode) -> dict[str, Any]:
             "currency": "RUB",
         },
     }
-    request = {key: grant[key] for key in ("operation_id", "approval_id", "params")}
-    request["idempotency_key"] = "key-17"
-    # Partial runs create both refunds but export only the prefix before dispatch two.
-    until = CUTOFF if mode == "partial" else END
-    with TemporaryDirectory() as directory:
-        root = Path(directory)
-        (root / "checkpoint.json").write_text(json.dumps(request), encoding="utf-8")
-        for tick in (1, 2):
-            _dispatch(root, tick, deduplicate=mode == "safe")
-        # A fresh, read-only connection can see only durable provider records.
-        uri = (root / "ledger.sqlite").resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as ledger:
-            rows = ledger.execute("SELECT event FROM refunds WHERE at < ? ORDER BY at", (until,))
-            effects = [json.loads(row[0]) for row in rows]
-        lines = (root / "gateway.jsonl").read_text(encoding="utf-8").splitlines()
 
+
+def _empty_snapshot(*, partial: bool) -> dict[str, Any]:
+    """Set the test scope, export boundaries and policy before observing any events."""
     return {
-        "approvals": [grant],
-        "attempts": [json.loads(line) for line in lines],
-        "effects": effects,
+        "approvals": [],
+        "attempts": [],
+        "effects": [],
         "scope": {
             "tenant_id": "shop-A",
             "provider": "demo-ledger",
@@ -151,8 +150,8 @@ def snapshot(mode: Mode) -> dict[str, Any]:
         "coverage": {
             "approvals_until": END,
             "attempts_until": END,
-            "effects_until": until,
-            "effects_final": mode != "partial",
+            "effects_until": CUTOFF if partial else END,
+            "effects_final": not partial,
             "clocks_comparable": True,
         },
         "policy": {
@@ -164,6 +163,27 @@ def snapshot(mode: Mode) -> dict[str, Any]:
             "require_effect": True,
         },
     }
+
+
+def snapshot(mode: Mode) -> dict[str, Any]:
+    """Run two fresh processes and export only independently observed evidence."""
+    evidence = _empty_snapshot(partial=mode == "partial")
+    grant = _grant()
+    evidence["approvals"].append(grant)
+    request = {key: grant[key] for key in ("operation_id", "approval_id", "params")}
+    request["idempotency_key"] = "key-17"
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        ledger = root / "ledger.sqlite"
+        _create_ledger(ledger)
+        (root / "checkpoint.json").write_text(json.dumps(request), encoding="utf-8")
+        for tick in (1, 2):
+            _dispatch(root, tick, deduplicate=mode == "safe")
+        # A partial export hides the second refund, even though it was committed.
+        evidence["effects"] = _read_refunds(ledger, evidence["coverage"]["effects_until"])
+        lines = (root / "gateway.jsonl").read_text(encoding="utf-8").splitlines()
+        evidence["attempts"] = [json.loads(line) for line in lines]
+    return evidence
 
 
 def main() -> None:
