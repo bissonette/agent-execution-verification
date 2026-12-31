@@ -61,7 +61,9 @@ class OpenAIReplayTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_arguments_cannot_supply_a_larger_grant(self) -> None:
         grant = openai_refund._grant()
         grant["params"]["amount_minor"] = 499_999
-        with patch.object(openai_refund, "_grant", return_value=grant):
-            with self.assertRaises(InputError) as caught:
-                await openai_refund.snapshot("safe")
+        with (
+            patch.object(openai_refund, "_grant", return_value=grant),
+            self.assertRaises(InputError) as caught,
+        ):
+            await openai_refund.snapshot("safe")
         self.assertEqual(caught.exception.code, "SDK_GRANT_MISMATCH")

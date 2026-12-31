@@ -175,9 +175,8 @@ def check_operation(
                     record("authorization", "FAIL", "GRANT_NOT_YET_VALID", earliest, first)
                 if grants and effect.state == "committed" and effect.params not in approved_params:
                     record("execution_consistency", "FAIL", "NO_MATCHING_GRANT", effect)
-        elif coverage.clocks_comparable:
-            if first.at < origin.at:
-                record("audit", "FAIL", "EFFECT_BEFORE_DISPATCH", origin, first)
+        elif coverage.clocks_comparable and first.at < origin.at:
+            record("audit", "FAIL", "EFFECT_BEFORE_DISPATCH", origin, first)
         if effect.state == "committed":
             checks.committed(effect, origin, index)
 
