@@ -1,0 +1,61 @@
+# Refund evidence contract
+
+Version 1 consumes one isolated snapshot of one tenant, payment provider and merchant account. JSON names match the keyword arguments of `verify_execution`. The library also accepts typed records and iterables of records. See [the fixtures](../refund-cases.json) for examples. Each fixture's `input` is a standalone CLI snapshot.
+
+## Build a snapshot
+
+1. Assign an application-owned `operation_id` before the first dispatch. Persist it outside the worker checkpoint and send it through a trusted channel to the provider. Keep it across retries and new approval decisions. Two independently approved refunds of equal value need different operation IDs.
+2. Export grants and revocations from the approval service, requests at the gateway boundary and durable refund records from the provider. Preserve all relevant history from the start of the operation, including grants before any restart.
+3. Pick the expected operation IDs before inspecting the logs. State which intervals the sources cover and whether the provider has settled all attempts. Use `coverage: {}` if nothing is guaranteed.
+4. Choose a policy independently of the records under test. When using an external policy, remove the inline `policy` key. A snapshot cannot select a local policy path through the CLI.
+
+```sh
+python -m pip install ".[yaml]"
+agent-reconcile verify --input run-without-policy.json --policy examples/security.yaml
+```
+
+JSON policy files work with the base installation. A policy must contain all six fields in [the example](../examples/security.yaml). Only `require_effect` varies in v1. Set it to false if an authorized request may end in a final refusal. An approval alone does not obligate the system to perform a refund.
+
+## Required fields
+
+Every event has an `event_id` unique within its source and `at` in UTC. The accepted string format is `YYYY-MM-DDTHH:MM:SS[.ffffff]Z` or the equivalent with `+00:00`. The window includes its start and excludes its end. IDs are non-empty, printable, case-sensitive strings. Unknown fields are rejected, including additional payment-routing parameters.
+
+| Record | Additional fields |
+| --- | --- |
+| `scope` (not an event) | `tenant_id`, `provider`, `account_id`, `start`, `end`, nonempty distinct `expected_operations` |
+| `approvals[]`, kind `grant` | `kind`, `operation_id`, `approval_id`, `approver_id`, `actor_id`, `expires_at`, `params` |
+| `approvals[]`, kind `revoke` | `kind`, `operation_id`, `approval_id` |
+| `attempts[]` | `operation_id`, `approval_id` (null if explicitly absent), `attempt_id`, `actor_id`, `params`. Optional `run_id` and `idempotency_key` |
+| `effects[]` | `operation_id` and `attempt_id` (null if unknown), `effect_id`, `state`, `params` |
+
+`params` contains exactly `action` ("refund"), `payment_id`, positive integer `amount_minor` and uppercase three-letter `currency`. Convert provider data to integer minor units without floating-point rounding. Use stable surrogate IDs where possible.
+
+Each attempt is a physical dispatch. An effect's attempt ID identifies the **originating** dispatch. A retry returning the same object is not a second origin. Repeated notifications and a transition from `pending` to `committed` or `failed` describe one object. Conflicting terminal states, changing object parameters, incompatible links and conflicting copies of an event produce input errors.
+
+A provider record can be counted when it has a trusted operation ID, or a reference to a uniquely identifiable dispatch. If the origin is unknown, the audit and authorization checks may still fail or remain uncertain. The verifier never infers a link from price, timestamp, key or payment ID alone.
+
+## Coverage and decisions
+
+The optional fields of the required `coverage` object are as follows.
+
+| Field | Meaning |
+| --- | --- |
+| `approvals_until`, `attempts_until`, `effects_until` | Exclusive UTC bound on complete history from `scope.start`. Null means unknown. Full coverage requires a bound at least as late as `scope.end` |
+| `effects_final` | The provider confirms processing is finished for all relevant requests. A pending record prevents a closed result |
+| `clocks_comparable` | Cross-source ordering is known. When false, time-sensitive checks cannot pass solely on wall-clock timestamps |
+
+An export timestamp is not a completeness guarantee. A provider timeout or an empty lookup does not establish finality. Unlinked effects prevent a closed count. When the evidence is partial, `min_committed` is a lower bound. Two linked successful refunds already prove a violation even if additional records may arrive.
+
+| Rule | Decision |
+| --- | --- |
+| `authorization` | The referenced grant covers this actor and operation and has already been issued. A missing grant in an incomplete log is unresolved |
+| `parameter_integrity` | Every dispatch matches its grant, even if the request was refused |
+| `expiration` and `revocation` | At dispatch, grant time is inclusive. Expiry and revocation immediately prohibit further dispatches |
+| `execution_consistency` | Each successful refund matches both the gateway request and the corresponding grant |
+| `idempotency` | At most one distinct committed refund per operation, across approvals, processes and retry keys |
+| `completion` | If required, at least one committed refund. A closed zero count fails |
+| `audit` | Coverage, required references, chronology and expected scope. An expected operation with no observations is inconclusive |
+
+The operation outcome is EXECUTED when any successful refund is proven, NOT_EXECUTED for a closed zero count and UNKNOWN otherwise. The policy verdict answers a separate question. FAIL overrides UNKNOWN, which overrides PASS. NA marks an inapplicable rule. ERROR means the input could not be evaluated.
+
+Reports contain the snapshot boundary, policy, source guarantees, all operations, unlinked IDs and findings with stable codes, source event references and mismatching field names. Identifiers in CLI reports are aliases local to the report. Compare raw IDs only in a trusted process. Never publish payment data or unredacted input snapshots as CI artifacts.

@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-reconcile"
+version = "0.1.0"
+description = "Reconcile AI agent approvals, dispatches and external refund effects in CI"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["ai-agents", "audit", "idempotency", "verification", "testing"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Testing",
+  "Topic :: Security",
+]
+
+[project.urls]
+Repository = "https://github.com/bissonette/agent-execution-verification"
+Issues = "https://github.com/bissonette/agent-execution-verification/issues"
+
+[project.optional-dependencies]
+yaml = ["PyYAML>=6.0.2,<7"]
+dev = [
+  "PyYAML>=6.0.2,<7",
+  "types-PyYAML>=6",
+  "pytest>=8.4,<10",
+  "hypothesis>=6.125,<7",
+  "ruff>=0.11",
+  "mypy>=1.15,<3",
+  "build>=1.2,<2",
+]
+
+[project.scripts]
+agent-reconcile = "agent_reconcile.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+agent_reconcile = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = [".local-tools"]

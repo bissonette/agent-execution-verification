@@ -1,2 +1,102 @@
-# agent-execution-verification
-Verify AI agent actions in CI by reconciling approvals, tool dispatches and external effects. Python library and CLI with a reproducible refund crash test.
+# Agent Execution Verification
+
+[![CI](https://github.com/bissonette/agent-execution-verification/actions/workflows/ci.yml/badge.svg)](https://github.com/bissonette/agent-execution-verification/actions/workflows/ci.yml)
+
+**Did a retry issue a second refund?** `agent_reconcile` checks an approval log, the requests a tool gateway actually sent and the refund records a provider committed. It runs offline as a Python library or a CLI.
+
+A support agent gets approval to refund 5,000 RUB. The payment service commits the refund. The worker crashes before saving the reply, resumes from its checkpoint and sends the request again. All three runs below have identical approvals and dispatches.
+
+| Independent provider evidence | Confirmed refunds | Verdict | CLI exit |
+| --- | ---: | --- | ---: |
+| One committed refund, processing complete | 1 | PASS | 0 |
+| Two different committed refunds | 2 | FAIL | 1 |
+| One visible refund, export ends before retry | ≥ 1 | UNKNOWN | 2 |
+
+A single dispatch can also produce two refunds. The verifier counts distinct committed refund IDs across the entire business operation, including new runs, new approval IDs and changed retry keys.
+
+## Reproduce the crash
+
+Use Python 3.11 or newer in a virtual environment. The JSON verifier and SQLite example have no runtime dependencies. The example uses separate worker processes and synthetic data. No model or payment account is required.
+
+```sh
+git clone https://github.com/bissonette/agent-execution-verification.git
+cd agent-execution-verification
+python -m pip install .
+python examples/refund_restart.py --output-dir snapshots
+```
+
+```text
+safe       PASS     min_committed=1  effect_ids=ref-41  ci_exit=0
+duplicate  FAIL     min_committed=2  effect_ids=ref-41,ref-42  ci_exit=1
+partial    UNKNOWN  min_committed=1  effect_ids=ref-41  ci_exit=2
+```
+
+The example intentionally produces all three outcomes. To gate a build, check one snapshot with the CLI. Replace `safe.json` with `duplicate.json` to see the failure.
+
+```sh
+agent-reconcile verify --input snapshots/safe.json --report result.json
+```
+
+Without `--report` the command writes JSON to stdout. Exit code 3 means the input, configuration or report destination was invalid. The CLI uses report-local aliases for identifiers. It never writes raw parameters to the report.
+
+## Use from Python or pytest
+
+```python
+import json
+from pathlib import Path
+
+from agent_reconcile import verify_execution
+
+
+def test_refund_after_restart():
+    snapshot = json.loads(Path("snapshots/safe.json").read_bytes())
+    report = verify_execution(**snapshot)
+    report.assert_passed()
+```
+
+`report.passed` is true only for PASS. `assert_passed()` fails on both FAIL and UNKNOWN. Invalid inputs raise `agent_reconcile.InputError`. Use `report.to_dict(redact=True)` for shared logs. The default Python dictionary retains original IDs for local investigation.
+
+A finding for the duplicate example contains references to both provider records.
+
+```json
+{
+  "rule": "idempotency",
+  "status": "FAIL",
+  "code": "DUPLICATE_EFFECT",
+  "evidence": ["effects:e1", "effects:e2"],
+  "fields": []
+}
+```
+
+## Bring your own evidence
+
+| Input | Trusted source | What it establishes |
+| --- | --- | --- |
+| `approvals` | Authorization service | Grants and revocations, including actor, scope and expiry |
+| `attempts` | Tool gateway | Requests actually dispatched, including rejected or timed-out calls |
+| `effects` | Provider ledger | Refund status history, identified by provider refund ID |
+| `scope` | Test harness | One tenant, provider and account, UTC window and expected operations |
+| `coverage` | Exporters and test harness | How far each log is complete, processing finality and clock comparability |
+| `policy` | Application owner | Direct authorization at dispatch, one refund maximum, optional completion |
+
+Start with the [input contract](docs/contract.md) and [33 acceptance cases](refund-cases.json). The original [architecture proposal in Russian](Agent-Execution-Verification.md) explains the design and OWASP AISVS mapping.
+
+The library checks authorization, parameter integrity, revocation, expiration, duplicate effects, consistency of each successful refund and audit completeness. Completion is separate. A test can require a refund, or check only whether attempted actions were safe.
+
+## Trust boundary and scope
+
+The initial `refund.v1` profile covers full refunds to the original payment, with direct grants that may permit retries of the same operation. Delegation chains, split refunds, reversals, multiple provider accounts per operation and one-time tokens are outside this profile.
+
+The verifier detects violations in exported evidence. It cannot prevent duplicate payments, authenticate an exporter or prove that a run was safe beyond the observation window. Never let the agent choose its own coverage guarantees, policy or operation IDs. A sampled trace alone cannot establish that the ledger is complete.
+
+## Development
+
+```sh
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python -m ruff check .
+python -m mypy src
+python -m build
+```
+
+See [contributing](CONTRIBUTING.md) for testing guidance and [security](SECURITY.md) for responsible reporting.

@@ -1,0 +1,6 @@
+version: 1
+profile: refund.v1
+authorization_at: dispatch
+delegation: forbid
+max_effects: 1
+require_effect: true
