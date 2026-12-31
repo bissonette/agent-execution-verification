@@ -46,9 +46,29 @@ jobs:
           .venv-wheel/bin/agent-reconcile verify --input snapshots/safe.json --report result.json
           .venv-wheel/bin/agent-reconcile verify --input examples/delegated-refund.json --report chain.json
 
-  openai-sdk:
+  integration:
+    name: ${{ matrix.job }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: openai-sdk
+            extras: openai
+            suite: tests/test_openai_live_sdk.py
+            demo: examples.openai_refund
+          - job: langgraph
+            extras: langgraph
+            suite: tests/test_langgraph_live.py
+            demo: examples.langgraph_refund
+          - job: opentelemetry
+            extras: otel
+            suite: tests/test_otel_live.py
+            demo: examples.otel_refund
+          - job: framework-parity
+            extras: openai,langgraph,otel
+            suite: tests/test_framework_parity.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,10 +76,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install the package and pinned SDK
-        run: python -m pip install ".[openai]" "pytest>=8.4,<10" pytest-socket
-      - name: Exercise the real SDK without network access
+      - name: Install the package with selected integrations
+        run: python -m pip install ".[${{ matrix.extras }}]" "pytest>=8.4,<10" pytest-socket
+      - name: Exercise the SDKs with network sockets disabled
         run: |
-          python -c "from agents.testing import ScriptedModel"
-          python -m pytest -q --disable-socket --allow-unix-socket tests/test_openai_live_sdk.py
-          python -m examples.openai_refund
+          python -m pytest -q --disable-socket --allow-unix-socket --junitxml=integration.xml "${{ matrix.suite }}"
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          results = ET.parse("integration.xml")
+          if not results.findall(".//testcase") or results.findall(".//skipped"):
+              raise SystemExit("SDK integration tests must run without skips")
+          PY
+      - name: Run the example
+        if: matrix.demo != ''
+        run: python -m "${{ matrix.demo }}"

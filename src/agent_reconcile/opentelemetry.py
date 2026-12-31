@@ -1,0 +1,157 @@
+"""Transport observed gateway dispatches through the OpenTelemetry Python SDK.
+
+Only explicit gateway events are evidence. The caller supplies independent
+coverage and the expected IDs for the entire account and time window.
+"""
+
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass, replace
+from typing import Protocol
+
+from ._review import Record, _field
+from .inputs import _attempt, _coverage, _id, _rows, _scope
+from .models import Attempt, Coverage, InputError, Scope
+from .reconcile import _index_attempts
+
+INSTRUMENTATION_SCOPE = "agent_reconcile.gateway"
+EVENT_NAME = "agent_reconcile.refund.dispatch.v1"
+PAYLOAD_KEY = "agent_reconcile.payload"
+
+
+class EventSpan(Protocol):
+    def add_event(self, name: str, attributes: Mapping[str, str], /) -> object: ...
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchExport:
+    """Only attempts and coverage enter the verifier. Keep raw IDs private."""
+
+    attempts: tuple[Attempt, ...]
+    coverage: Coverage
+    missing_attempt_ids: tuple[str, ...]
+    unexpected_attempt_ids: tuple[str, ...]
+    gaps: tuple[str, ...]
+
+
+def _partition(scope: Scope) -> dict[str, str]:
+    return {
+        "tenant_id": scope.tenant_id,
+        "provider": scope.provider,
+        "account_id": scope.account_id,
+    }
+
+
+def record_dispatch(
+    span: EventSpan, attempt: Attempt | Record, *, scope: Scope | Record
+) -> None:
+    """Record a physical send. Use synthetic or surrogate IDs in a trusted pipeline.
+
+    A single JSON attribute keeps nulls and integer amounts intact. Event time
+    is the gateway observation, independent of export time and span duration.
+    Calling this on a non-recording span cannot guarantee delivery.
+    """
+    window = _scope(scope)
+    row = _attempt(attempt, "dispatch", window)
+    payload = {
+        "partition": _partition(window),
+        "attempt": {**asdict(row), "at": row.at.isoformat()},
+    }
+    try:
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (ValueError, TypeError, OverflowError):
+        raise InputError("INVALID_DISPATCH", "Cannot encode a gateway event") from None
+    span.add_event(EVENT_NAME, {PAYLOAD_KEY: encoded})
+
+
+def _invalid_event() -> InputError:
+    return InputError("INVALID_DISPATCH_EVENT", "Invalid gateway event or loss counter")
+
+
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise _invalid_event()
+    return result
+
+
+def _decode(raw: object, window: Scope) -> Attempt:
+    if not isinstance(raw, str):
+        raise _invalid_event()
+    try:
+        payload = json.loads(raw, object_pairs_hook=_unique_pairs)
+    except (ValueError, RecursionError):
+        raise _invalid_event() from None
+    if not isinstance(payload, dict) or set(payload) != {"partition", "attempt"}:
+        raise _invalid_event()
+    if payload["partition"] != _partition(window):
+        raise InputError("DISPATCH_SCOPE_MISMATCH", "Gateway event belongs to another account")
+    return _attempt(payload["attempt"], "dispatch", window)
+
+
+def _lost(record: object, key: str) -> bool:
+    count = _field(record, key)
+    if type(count) is not int or count < 0:
+        raise _invalid_event()
+    return count > 0
+
+
+def _read_span(span: object, window: Scope, gaps: set[str]) -> Iterable[Attempt]:
+    if _field(_field(span, "instrumentation_scope"), "name") != INSTRUMENTATION_SCOPE:
+        return
+    if _lost(span, "dropped_events"):
+        gaps.add("DROPPED_EVENTS")
+    for event in _rows(_field(span, "events"), "span.events"):
+        if _field(event, "name") != EVENT_NAME:
+            continue
+        lost = _lost(event, "dropped_attributes")
+        if lost:
+            gaps.add("DROPPED_ATTRIBUTES")
+        attrs = _field(event, "attributes")
+        if not isinstance(attrs, Mapping) or PAYLOAD_KEY not in attrs:
+            if lost:
+                continue
+            raise _invalid_event()
+        yield _decode(attrs[PAYLOAD_KEY], window)
+
+
+def read_dispatches(
+    spans: Iterable[object],
+    *,
+    scope: Scope | Record,
+    coverage: Coverage | Record,
+    expected_attempt_ids: Iterable[str] | None = None,
+) -> DispatchExport:
+    """Extract dispatches from trusted, finished ReadableSpan objects.
+
+    Obtain the manifest from an independent, complete gateway journal. Never
+    derive it from the spans themselves. Even an exact match cannot upgrade
+    an incomplete source guarantee. Conflicting records are input errors.
+    """
+    window = _scope(scope)
+    guarantees = _coverage(coverage)
+    gaps: set[str] = set()
+    rows = (row for span in _rows(spans, "spans") for row in _read_span(span, window, gaps))
+    attempts = _index_attempts(tuple(rows))
+    missing: tuple[str, ...] = ()
+    unexpected: tuple[str, ...] = ()
+    if expected_attempt_ids is None:
+        gaps.add("NO_DISPATCH_MANIFEST")
+    else:
+        expected: set[str] = set()
+        for value in _rows(expected_attempt_ids, "expected_attempt_ids"):
+            identifier = _id(value, "expected_attempt_ids")
+            if identifier in expected:
+                raise InputError("INVALID_MANIFEST", "Gateway manifest IDs must be unique")
+            expected.add(identifier)
+        missing = tuple(sorted(expected - attempts.keys()))
+        unexpected = tuple(sorted(attempts.keys() - expected))
+        if missing:
+            gaps.add("MISSING_DISPATCHES")
+        if unexpected:
+            gaps.add("UNEXPECTED_DISPATCHES")
+    if gaps:
+        guarantees = replace(guarantees, attempts_until=None)
+    return DispatchExport(
+        tuple(attempts.values()), guarantees, missing, unexpected, tuple(sorted(gaps))
+    )

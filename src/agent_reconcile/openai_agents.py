@@ -5,25 +5,16 @@ are read. Neither a proposed call nor a model's response is a dispatch record.
 """
 
 import json
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TypeAlias
 
-from .inputs import _approval, _attempt, _id, _params, _scope
+from ._review import Record, _field, _review_scope, _ReviewedRefund
+from .inputs import _id, _params
 from .models import Attempt, Grant, InputError, Params, Scope
-
-Record: TypeAlias = Mapping[str, object]
 
 
 def _bad_call() -> InputError:
     return InputError("INVALID_SDK_CALL", "Expected an unnamespaced refund function call")
-
-
-def _field(obj: object, key: str) -> object:
-    if isinstance(obj, Mapping):
-        return obj.get(key)
-    return getattr(obj, key, None)
 
 
 def _unique_args(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -46,7 +37,7 @@ def _reviewed_params(arguments: object) -> Params:
 
 
 @dataclass(frozen=True, slots=True)
-class RefundBinding:
+class RefundBinding(_ReviewedRefund):
     """One trusted association scoped to the application's stored checkpoint.
 
     Create this with bind_refund. A call ID is local to that checkpoint. The
@@ -54,8 +45,6 @@ class RefundBinding:
     operation, never by looking up a model-supplied call ID globally.
     """
 
-    scope: Scope
-    grant: Grant
     tool_name: str
     call_id: str
 
@@ -82,20 +71,9 @@ class RefundBinding:
             or _field(context, "tool_namespace") is not None
         ):
             raise InputError("SDK_CALL_MISMATCH", "Tool context does not match the reviewed call")
-        return _attempt(
-            {
-                "event_id": event_id,
-                "at": at,
-                "operation_id": self.grant.operation_id,
-                "approval_id": self.grant.approval_id,
-                "attempt_id": attempt_id,
-                "actor_id": actor_id,
-                "params": params,
-                "run_id": run_id,
-                "idempotency_key": idempotency_key,
-            },
-            "dispatch",
-            self.scope,
+        return self._dispatch(
+            event_id=event_id, attempt_id=attempt_id, at=at, actor_id=actor_id,
+            params=params, run_id=run_id, idempotency_key=idempotency_key,
         )
 
 
@@ -111,10 +89,7 @@ def bind_refund(
     This does not grant permission, mutate a RunState or dispatch any request.
     Only a local function tool with exactly three reviewed fields is supported.
     """
-    window = _scope(scope)
-    decision = _approval(grant, "grant", window)
-    if not isinstance(decision, Grant) or decision.operation_id not in window.expected_operations:
-        raise InputError("GRANT_SCOPE_MISMATCH", "Expected a grant within the selected scope")
+    window, decision = _review_scope(scope, grant)
     name = _id(tool_name, "tool_name")
     raw = _field(interruption, "raw_item")
     call_id = _field(interruption, "call_id")

@@ -60,6 +60,16 @@ def _resolve(history: list[Effect]) -> Effect:
     return replace(terminal or first, operation_id=operation_id, attempt_id=origin)
 
 
+def _index_attempts(rows: tuple[Attempt, ...]) -> dict[str, Attempt]:
+    """Redelivery can repeat an event or publish a new copy of one dispatch."""
+    attempts: dict[str, Attempt] = {}
+    for dispatch in _unique(rows):
+        previous = attempts.setdefault(dispatch.attempt_id, dispatch)
+        if replace(dispatch, event_id=previous.event_id) != previous:
+            raise InputError("CONFLICTING_ATTEMPT", "One dispatch ID has multiple definitions")
+    return attempts
+
+
 def _dispatch_links(attempts: dict[str, Attempt], effects: list[Effect]) -> dict[str, str]:
     """Validate all dispatch-to-operation links before propagating any of them."""
     links = {key: attempt.operation_id for key, attempt in attempts.items()}
@@ -93,13 +103,10 @@ def reconcile(evidence: Evidence) -> Index:
         if grant is not None and grant.operation_id != revocation.operation_id:
             raise InputError("CONFLICTING_LINK", "Revocation does not identify its grant")
 
-    attempts: dict[str, Attempt] = {}
-    for dispatch in _unique(evidence.attempts):
-        previous = attempts.setdefault(dispatch.attempt_id, dispatch)
-        if replace(dispatch, event_id=previous.event_id) != previous:
-            raise InputError("CONFLICTING_ATTEMPT", "One dispatch ID has multiple definitions")
+    attempts = _index_attempts(evidence.attempts)
+    for dispatch in attempts.values():
         op = ops.setdefault(dispatch.operation_id, Operation(dispatch.operation_id))
-        op.attempts[dispatch.attempt_id] = previous
+        op.attempts[dispatch.attempt_id] = dispatch
 
     histories: dict[str, list[Effect]] = defaultdict(list)
     for event in _unique(evidence.effects):
