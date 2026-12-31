@@ -4,7 +4,7 @@
 
 **Did the agent do exactly what was approved?** `agent_reconcile` compares grants, requests actually sent by a tool gateway and changes committed by an external service. Run it offline in Python, pytest or CI.
 
-[Action profiles](docs/actions.md) · [CI and JUnit](docs/ci.md) · [Evidence contract](docs/contract.md) · [Synthetic benchmark](docs/benchmark.md) · [На русском](docs/quickstart-ru.md)
+[Action profiles](docs/actions.md) · [Provider events](docs/providers.md) · [CI and JUnit](docs/ci.md) · [Evidence contract](docs/contract.md) · [Synthetic benchmark](docs/benchmark.md) · [На русском](docs/quickstart-ru.md)
 
 ## Did a retry issue a second refund?
 
@@ -61,6 +61,17 @@ agent-reconcile suite --input examples/actions --junit actions.xml
 ```
 
 The [five snapshots](examples/actions) are the safe cases. The suite runs each independently and returns a nonzero exit code for FAIL, UNKNOWN or ERROR. See [running in CI](docs/ci.md) and [mapping evidence to profiles](docs/actions.md).
+
+## Check GitHub Issues and Amazon SES receipts
+
+The [provider importer](docs/providers.md) reads saved GitHub issues webhooks and SES Send events alongside an independent request journal. It distinguishes repeated notifications from separate results. No credentials or network access are needed.
+
+```sh
+agent-reconcile verify --input examples/providers/issue-create/snapshot.json --provider-events examples/providers/issue-create/events.json
+agent-reconcile verify --input examples/providers/ses/snapshot.json --provider-events examples/providers/ses/events.json
+```
+
+The first example passes. The second intentionally fails with `DUPLICATE_EFFECT` because SES accepted two messages. Replace `events.json` with `missing.json` in the second command to see an incomplete export return UNKNOWN. All [sample events](examples/providers) are synthetic.
 
 ## Reproduce the same failure across frameworks
 

@@ -35,5 +35,5 @@ def verify_execution(
     )
     return Report(
         evidence.scope, evidence.coverage, evidence.policy, operations,
-        tuple(e.effect_id for e in index.unlinked),
+        tuple(e.effect_id for e in index.unlinked if e.effect_id is not None),
     )

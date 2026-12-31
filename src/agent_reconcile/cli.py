@@ -14,6 +14,7 @@ from .api import verify_execution
 from .inputs import load_policy
 from .models import InputError
 from .opentelemetry import read_otlp_dispatches
+from .providers import read_provider_events
 
 
 class _Parser(argparse.ArgumentParser):
@@ -28,6 +29,7 @@ class _Options:
     policy: Path | None
     otlp: Path | None
     output: Path | None
+    provider_events: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +50,10 @@ def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
         "--otlp", type=Path, action="append",
         help="One OTLP JSON trace request. Omit attempts from the snapshot.",
     )
+    verify.add_argument(
+        "--provider-events", type=Path, action="append",
+        help="SES or GitHub events JSON. Supply provider_context instead of effects.",
+    )
     verify.add_argument("--report", type=Path, action="append", help="JSON report file")
     suite = commands.add_parser(
         "suite", help="Check a directory of independent snapshots.", allow_abbrev=False
@@ -65,7 +71,8 @@ def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
     policy = args.policy[0] if args.policy else None
     otlp = args.otlp[0] if args.otlp else None
     output = args.report[0] if args.report else None
-    return _Options(args.input[0], policy, otlp, output)
+    provider = args.provider_events[0] if args.provider_events else None
+    return _Options(args.input[0], policy, otlp, output, provider)
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -108,7 +115,8 @@ def _load_snapshot(options: _Options) -> dict[str, Any]:
     elif not isinstance(snapshot["policy"], dict):
         # An untrusted snapshot cannot select a local file to read.
         raise InputError("INVALID_POLICY", "An inline policy must be an object.")
-    required = {"scope", "coverage", "approvals", "effects", "policy"}
+    required = {"scope", "coverage", "approvals", "policy"}
+    required.add("effects" if options.provider_events is None else "provider_context")
     if options.otlp is None:
         required.add("attempts")
     elif "expected_attempt_ids" in snapshot:
@@ -127,24 +135,41 @@ def _error(code: str) -> dict[str, Any]:
 def _verify(options: _Options) -> dict[str, Any]:
     try:
         snapshot = _load_snapshot(options)
-        if options.otlp is None:
-            return verify_execution(**snapshot).to_dict(redact=True)
-        snapshot["policy"] = load_policy(snapshot["policy"])
-        batch = read_otlp_dispatches(
-            _load_object(options.otlp),
-            scope=snapshot["scope"],
-            policy=snapshot["policy"],
-            coverage=snapshot["coverage"],
-            expected_attempt_ids=snapshot.pop("expected_attempt_ids", None),
-        )
-        snapshot.update(attempts=batch.attempts, coverage=batch.coverage)
-        result = verify_execution(**snapshot).to_dict(redact=True)
-        result["telemetry"] = {
-            "gaps": list(batch.gaps),
-            "missing_count": len(batch.missing_attempt_ids),
-            "unexpected_count": len(batch.unexpected_attempt_ids),
-        }
-        return result
+        details: dict[str, Any] = {}
+        if options.otlp is not None or options.provider_events is not None:
+            snapshot["policy"] = load_policy(snapshot["policy"])
+        if options.otlp is not None:
+            batch = read_otlp_dispatches(
+                _load_object(options.otlp),
+                scope=snapshot["scope"],
+                policy=snapshot["policy"],
+                coverage=snapshot["coverage"],
+                expected_attempt_ids=snapshot.pop("expected_attempt_ids", None),
+            )
+            snapshot.update(attempts=batch.attempts, coverage=batch.coverage)
+            details["telemetry"] = {
+                "gaps": list(batch.gaps),
+                "missing_count": len(batch.missing_attempt_ids),
+                "unexpected_count": len(batch.unexpected_attempt_ids),
+            }
+        if options.provider_events is not None:
+            document = _load_object(options.provider_events)
+            if set(document) != {"events"} or not isinstance(document["events"], list):
+                raise InputError("INVALID_PROVIDER_EVENT", "Expected one events array")
+            export = read_provider_events(
+                document["events"],
+                scope=snapshot["scope"],
+                policy=snapshot["policy"],
+                coverage=snapshot["coverage"],
+                context=snapshot.pop("provider_context"),
+            )
+            snapshot.update(effects=export.effects, coverage=export.coverage)
+            details["provider"] = {
+                "gaps": list(export.gaps),
+                "missing_count": len(export.missing_event_ids),
+                "unexpected_count": len(export.unexpected_event_ids),
+            }
+        return {**verify_execution(**snapshot).to_dict(redact=True), **details}
     except InputError as exc:
         return _error(exc.code)
     except OSError:
@@ -216,7 +241,9 @@ def main(argv: list[str] | None = None) -> int:
             return _run_suite(options)
         output = options.output
         if output is not None:
-            _protect_inputs(output, (options.source, options.policy, options.otlp))
+            _protect_inputs(
+                output, (options.source, options.policy, options.otlp, options.provider_events)
+            )
         result = _verify(options)
         content = json.dumps(result, sort_keys=True, allow_nan=False) + "\n"
         if output is None:

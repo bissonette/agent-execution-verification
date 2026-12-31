@@ -26,6 +26,7 @@ from .models import (
     IssueState,
     IssueUpdateParams,
     Params,
+    PartialParams,
     Policy,
     Revoke,
     Scope,
@@ -40,6 +41,11 @@ _PROFILE_MODELS: dict[str, type[ActionParams]] = {
     "access.change.v1": AccessChangeParams,
     "github.issue.create.v1": IssueCreateParams,
     "github.issue.update.v1": IssueUpdateParams,
+}
+_PROVIDER_VERSIONS = {
+    "email.send.v1": {"message_version_id"},
+    "github.issue.create.v1": {"title_version_id", "body_version_id"},
+    "github.issue.update.v1": {"title_version_id", "body_version_id", "expected_revision"},
 }
 _UTC_TIME = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)"
@@ -161,6 +167,25 @@ def _role(value: object, path: str) -> AccessRole:
     return cast(AccessRole, value)
 
 
+def _issue_state(value: object, path: str) -> IssueState:
+    if type(value) is not str or value not in get_args(IssueState):
+        raise InputError("INVALID_INPUT", f"{path} must be open or closed")
+    return cast(IssueState, value)
+
+
+def _param_row(
+    value: object, path: str, profile: str
+) -> tuple[type[ActionParams], Mapping[str, object]]:
+    model = _PROFILE_MODELS.get(profile)
+    if model is None:
+        raise InputError("UNSUPPORTED_POLICY", "Unsupported policy.profile")
+    row = _record(value, model, path)
+    action = "refund" if model is Params else profile.removesuffix(".v1")
+    if type(row["action"]) is not str or row["action"] != action:
+        raise InputError("UNSUPPORTED_POLICY", f"{path}.action is outside {profile}")
+    return model, row
+
+
 @overload
 def _params(
     value: object, path: str, profile: Literal["refund.v1", "refund.chain.v1"] = "refund.v1"
@@ -173,13 +198,7 @@ def _params(value: object, path: str, profile: str) -> ActionParams: ...
 
 def _params(value: object, path: str, profile: str = "refund.v1") -> ActionParams:
     """Choose the full schema from policy, never from an event's claimed action."""
-    model = _PROFILE_MODELS.get(profile)
-    if model is None:
-        raise InputError("UNSUPPORTED_POLICY", "Unsupported policy.profile")
-    row = _record(value, model, path)
-    action = "refund" if model is Params else profile.removesuffix(".v1")
-    if type(row["action"]) is not str or row["action"] != action:
-        raise InputError("UNSUPPORTED_POLICY", f"{path}.action is outside {profile}")
+    model, row = _param_row(value, path, profile)
 
     def identifier(name: str) -> str:
         return _id(row[name], f"{path}.{name}")
@@ -224,9 +243,6 @@ def _params(value: object, path: str, profile: str = "refund.v1") -> ActionParam
             body_version_id=identifier("body_version_id"),
         )
     if model is IssueUpdateParams:
-        state = row["state"]
-        if type(state) is not str or state not in get_args(IssueState):
-            raise InputError("INVALID_INPUT", f"{path}.state must be open or closed")
         return IssueUpdateParams(
             action="github.issue.update",
             repository_id=identifier("repository_id"),
@@ -234,9 +250,56 @@ def _params(value: object, path: str, profile: str = "refund.v1") -> ActionParam
             expected_revision=identifier("expected_revision"),
             title_version_id=identifier("title_version_id"),
             body_version_id=identifier("body_version_id"),
-            state=cast(IssueState, state),
+            state=_issue_state(row["state"], f"{path}.state"),
         )
     raise InputError("UNSUPPORTED_POLICY", "Missing parameter validator for profile")
+
+
+def provider_params(params: Mapping[str, object], profile: str) -> ActionParams | PartialParams:
+    """Validate a provider observation, allowing only explicit version gaps."""
+    if type(profile) is not str or profile not in _PROVIDER_VERSIONS:
+        raise InputError("UNSUPPORTED_POLICY", "Unsupported provider profile")
+    if not isinstance(params, Mapping):
+        raise InputError("INVALID_INPUT", "Provider parameters must be an object")
+    path = "provider.params"
+    if all(value is not None for value in params.values()):
+        return _params(params, path, profile)
+    model, row = _param_row(params, path, profile)
+
+    def observed(name: str) -> str | int | None:
+        value = row[name]
+        if value is None and name in _PROVIDER_VERSIONS[profile]:
+            return None
+        if name == "issue_number":
+            return _positive_integer(value, f"{path}.{name}")
+        if name == "state":
+            return _issue_state(value, f"{path}.{name}")
+        return _id(value, f"{path}.{name}")
+
+    # Canonical field order makes a redelivered event independent of key order.
+    return PartialParams(
+        profile.removesuffix(".v1"),
+        tuple((f.name, observed(f.name)) for f in fields(model) if f.name != "action"),
+    )
+
+
+def _revalidate_partial(params: PartialParams, profile: str) -> PartialParams:
+    row: dict[str, object] = {"action": params.action}
+    if type(params.fields) is not tuple:
+        raise InputError("INVALID_INPUT", "Expected an immutable tuple of provider fields")
+    for pair in params.fields:
+        if (
+            type(pair) is not tuple
+            or len(pair) != 2
+            or type(pair[0]) is not str
+            or pair[0] in row
+        ):
+            raise InputError("INVALID_INPUT", "Expected distinct provider field pairs")
+        row[pair[0]] = pair[1]
+    parsed = provider_params(row, profile)
+    if not isinstance(parsed, PartialParams):
+        raise InputError("INVALID_INPUT", "Partial provider parameters require a missing version")
+    return parsed
 
 
 def _approval(
@@ -309,16 +372,28 @@ def _attempt(value: object, path: str, scope: Scope, *, profile: str = "refund.v
 def _effect(value: object, path: str, scope: Scope, *, profile: str = "refund.v1") -> Effect:
     row = _record(value, Effect, path)
     state = _id(row["state"], f"{path}.state")
-    if state not in ("pending", "committed", "failed"):
+    observed = (
+        type(value) is Effect and profile == "github.issue.update.v1"
+        and state == "observed" and row["effect_id"] is None
+        and row["operation_id"] is not None and row["attempt_id"] is not None
+    )
+    if not observed and state not in ("pending", "committed", "failed"):
         raise InputError("INVALID_INPUT", f"{path}.state must be pending, committed or failed")
+    raw = row["params"]
+    # No snapshot mapping can opt in to provider-only gaps.
+    params = (
+        _revalidate_partial(raw, profile)
+        if type(value) is Effect and type(raw) is PartialParams
+        else _params(raw, f"{path}.params", profile)
+    )
     return Effect(
         event_id=_id(row["event_id"], f"{path}.event_id"),
         at=_event_time(row, path, scope),
         operation_id=_maybe_id(row["operation_id"], f"{path}.operation_id"),
         attempt_id=_maybe_id(row["attempt_id"], f"{path}.attempt_id"),
-        effect_id=_id(row["effect_id"], f"{path}.effect_id"),
+        effect_id=None if observed else _id(row["effect_id"], f"{path}.effect_id"),
         state=state,
-        params=_params(row["params"], f"{path}.params", profile),
+        params=params,
     )
 
 

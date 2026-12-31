@@ -129,14 +129,22 @@ class Attempt:
 
 
 @dataclass(frozen=True, slots=True)
+class PartialParams:
+    """Provider observations only. Each unavailable version has an explicit None."""
+
+    action: str
+    fields: tuple[tuple[str, str | int | None], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Effect:
     event_id: str
     at: datetime
     operation_id: str | None
     attempt_id: str | None
-    effect_id: str
+    effect_id: str | None  # Only an observed GitHub update may lack mutation identity.
     state: str
-    params: ActionParams
+    params: ActionParams | PartialParams
 
 
 @dataclass(frozen=True, slots=True)

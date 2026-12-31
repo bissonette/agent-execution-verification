@@ -4,15 +4,30 @@ from dataclasses import fields
 from datetime import datetime
 
 from .delegation import Lineage, trace_chain
-from .models import ActionParams, Attempt, ChainGrant, Effect, Evidence, Grant, Revoke
+from .models import (
+    ActionParams,
+    Attempt,
+    ChainGrant,
+    Effect,
+    Evidence,
+    Grant,
+    PartialParams,
+    Revoke,
+)
 from .reconcile import Index, Operation
 from .report import RANK, Finding, OperationResult, Status
 
 DISPATCH_RULES = ("authorization", "parameter_integrity", "revocation", "expiration")
 
 
-def _differences(left: ActionParams, right: ActionParams) -> tuple[str, ...]:
-    # Parsing fixes one exact dataclass for every record in the snapshot.
+def _differences(left: ActionParams, right: ActionParams | PartialParams) -> tuple[str, ...]:
+    # Parsing fixes one action schema for the snapshot. Only compare observed values.
+    if isinstance(right, PartialParams):
+        return tuple(
+            name
+            for name, value in right.fields
+            if value is not None and getattr(left, name) != value
+        )
     return tuple(
         f.name for f in fields(left) if getattr(left, f.name) != getattr(right, f.name)
     )
@@ -174,7 +189,7 @@ def check_operation(
             record("delegation", "UNKNOWN", "ATTEMPTS_INCOMPLETE")
     observed = bool(op.decisions or op.attempts or op.effects)
     committed = tuple(e for e in op.effects if e.state == "committed")
-    pending = any(e.state == "pending" for e in op.effects)
+    pending = any(e.state in ("pending", "observed") for e in op.effects)
     settled = coverage.effects_final and not pending
     closed = effects_complete and settled and not index.unlinked and observed
     if not expected:
@@ -218,9 +233,32 @@ def check_operation(
     grants = [d for d in op.decisions if isinstance(d, Grant)]
     earliest = min(grants, key=lambda g: g.at, default=None)
     approved_params = {g.params for g in grants}
+    projections: dict[tuple[str, ...], set[tuple[str | int, ...]]] = {}
+
+    def compatible(params: ActionParams | PartialParams) -> bool:
+        if not isinstance(params, PartialParams):
+            return params in approved_params
+        # Index each visibility pattern once (at most three nullable fields).
+        # All observed values must match the same grant.
+        names = tuple(name for name, v in params.fields if v is not None)
+        if names not in projections:
+            projections[names] = {
+                tuple(getattr(grant, name) for name in names) for grant in approved_params
+            }
+        return tuple(v for _, v in params.fields if v is not None) in projections[names]
+
     for effect in op.effects:
+        if isinstance(effect.params, PartialParams):
+            missing_fields = tuple(name for name, v in effect.params.fields if v is None)
+            for rule in ("audit", "execution_consistency"):
+                record(rule, "UNKNOWN", "PARTIAL_EFFECT_PARAMS", effect, changed=missing_fields)
         origin = op.attempts.get(effect.attempt_id or "")
-        first = index.first_events[effect.effect_id]
+        if effect.effect_id is None:
+            first = effect
+            record("audit", "UNKNOWN", "MISSING_MUTATION_ID", effect)
+        else:
+            first = index.first_events[effect.effect_id]
+        observed_change = effect.state in ("committed", "observed")
         if origin is None:
             # A late provider notification may supply a missing origin ID.
             # An explicit ID, however, must exist in a complete gateway log.
@@ -238,11 +276,11 @@ def check_operation(
                     record("authorization", "FAIL", "NO_GRANT", effect)
                 elif coverage.clocks_comparable and first.at < earliest.at:
                     record("authorization", "FAIL", "GRANT_NOT_YET_VALID", earliest, first)
-                if grants and effect.state == "committed" and effect.params not in approved_params:
+                if grants and observed_change and not compatible(effect.params):
                     record("execution_consistency", "FAIL", "NO_MATCHING_GRANT", effect)
         elif coverage.clocks_comparable and first.at < origin.at:
             record("audit", "FAIL", "EFFECT_BEFORE_DISPATCH", origin, first)
-        if effect.state == "committed":
+        if observed_change:
             checks.committed(effect, origin, index)
 
     if len(committed) > evidence.policy.max_effects:
@@ -272,7 +310,7 @@ def check_operation(
     return OperationResult(
         op.operation_id,
         outcome,
-        tuple(e.effect_id for e in committed),
+        tuple(e.effect_id for e in committed if e.effect_id is not None),
         tuple(sorted(checks.rules.items())),
         tuple(sorted(checks.findings)),
     )

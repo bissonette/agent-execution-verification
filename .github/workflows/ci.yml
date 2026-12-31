@@ -46,6 +46,16 @@ jobs:
           .venv-wheel/bin/agent-reconcile verify --input snapshots/safe.json --report result.json
           .venv-wheel/bin/agent-reconcile verify --input examples/delegated-refund.json --report chain.json
           .venv-wheel/bin/agent-reconcile verify --input examples/otel/snapshot.json --otlp examples/otel/traces.json --report telemetry.json
+          for action in issue-create issue-update; do
+            dir="examples/providers/$action"
+            .venv-wheel/bin/agent-reconcile verify --input "$dir/snapshot.json" --provider-events "$dir/events.json" --report "$action.json"
+          done
+          dir=examples/providers/ses
+          for scenario in events missing; do
+            status=0
+            .venv-wheel/bin/agent-reconcile verify --input "$dir/snapshot.json" --provider-events "$dir/$scenario.json" --report "ses-$scenario.json" || status=$?
+            if [ "$scenario" = events ]; then test "$status" = 1; else test "$status" = 2; fi
+          done
           .venv-wheel/bin/python -m examples.action_replay
           .venv-wheel/bin/agent-reconcile suite --input examples/actions --junit actions.xml
           .venv-wheel/bin/python - <<'PY'

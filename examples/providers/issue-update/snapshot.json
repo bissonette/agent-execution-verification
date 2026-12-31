@@ -1,0 +1,105 @@
+{
+  "approvals": [
+    {
+      "event_id": "g1",
+      "kind": "grant",
+      "at": "2026-01-15T12:00:10Z",
+      "operation_id": "ticket-17",
+      "approval_id": "ap-1",
+      "approver_id": "staff-3",
+      "actor_id": "support-1",
+      "expires_at": "2026-01-15T12:05:00Z",
+      "params": {
+        "action": "github.issue.update",
+        "repository_id": "8001",
+        "issue_number": 52,
+        "expected_revision": "rev-3",
+        "title_version_id": "title-v2",
+        "body_version_id": "body-v2",
+        "state": "closed"
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "operation_id": "ticket-17",
+      "approval_id": "ap-1",
+      "params": {
+        "action": "github.issue.update",
+        "repository_id": "8001",
+        "issue_number": 52,
+        "expected_revision": "rev-3",
+        "title_version_id": "title-v2",
+        "body_version_id": "body-v2",
+        "state": "closed"
+      },
+      "event_id": "d1",
+      "at": "2026-01-15T12:01:00Z",
+      "actor_id": "support-1",
+      "attempt_id": "try-1",
+      "run_id": "run-A",
+      "idempotency_key": "key-17"
+    },
+    {
+      "operation_id": "ticket-17",
+      "approval_id": "ap-1",
+      "params": {
+        "action": "github.issue.update",
+        "repository_id": "8001",
+        "issue_number": 52,
+        "expected_revision": "rev-3",
+        "title_version_id": "title-v2",
+        "body_version_id": "body-v2",
+        "state": "closed"
+      },
+      "event_id": "d2",
+      "at": "2026-01-15T12:02:00Z",
+      "actor_id": "support-1",
+      "attempt_id": "try-2",
+      "run_id": "run-B",
+      "idempotency_key": "key-17"
+    }
+  ],
+  "scope": {
+    "tenant_id": "shop-A",
+    "provider": "github",
+    "account_id": "31001",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:10:00Z",
+    "expected_operations": [
+      "ticket-17"
+    ]
+  },
+  "coverage": {
+    "approvals_until": "2026-01-15T12:10:00Z",
+    "attempts_until": "2026-01-15T12:10:00Z",
+    "effects_until": "2026-01-15T12:10:00Z",
+    "effects_final": true,
+    "clocks_comparable": true
+  },
+  "policy": {
+    "version": 1,
+    "profile": "github.issue.update.v1",
+    "authorization_at": "dispatch",
+    "delegation": "forbid",
+    "max_effects": 1,
+    "require_effect": true
+  },
+  "provider_context": {
+    "links": [
+      {
+        "event_id": "delivery-200",
+        "operation_id": "ticket-17",
+        "attempt_id": "try-1",
+        "mutation_id": "mutation-300",
+        "previous_revision": "rev-3"
+      }
+    ],
+    "titles": {
+      "Check refund status": "title-v2"
+    },
+    "bodies": {
+      "The support team confirmed receipt.": "body-v2"
+    }
+  }
+}

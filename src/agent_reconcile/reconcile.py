@@ -1,10 +1,20 @@
 """Reconstruct trusted links. Never join on amount, timing, run ID or retry key."""
 
 from collections import defaultdict
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import TypeVar
 
-from .models import Attempt, Effect, Evidence, Grant, InputError, Revoke
+from .inputs import provider_params
+from .models import (
+    ActionParams,
+    Attempt,
+    Effect,
+    Evidence,
+    Grant,
+    InputError,
+    PartialParams,
+    Revoke,
+)
 
 Event = TypeVar("Event", bound=Grant | Revoke | Attempt | Effect)
 
@@ -41,15 +51,38 @@ def _one_id(values: set[str]) -> str | None:
     return next(iter(values), None)
 
 
+def _merge_params(
+    left: ActionParams | PartialParams, right: ActionParams | PartialParams
+) -> ActionParams | PartialParams:
+    """Resolve missing versions exclusively from the same provider effect."""
+    if left == right:
+        return left
+    if not isinstance(left, PartialParams) and not isinstance(right, PartialParams):
+        raise InputError("CONFLICTING_EFFECT", "Parameters changed within one effect")
+
+    def values(params: ActionParams | PartialParams) -> dict[str, object]:
+        if isinstance(params, PartialParams):
+            return {"action": params.action, **dict(params.fields)}
+        return asdict(params)
+
+    merged = values(left)
+    for key, value in values(right).items():
+        if value is not None:
+            if merged[key] is not None and merged[key] != value:
+                raise InputError("CONFLICTING_EFFECT", "Parameters changed within one effect")
+            merged[key] = value
+    return provider_params(merged, f"{left.action}.v1")
+
+
 def _resolve(history: list[Effect]) -> Effect:
     """Merge an effect's status history, retaining its original dispatch identity."""
     origin = _one_id({e.attempt_id for e in history if e.attempt_id is not None})
     operation_id = _one_id({e.operation_id for e in history if e.operation_id is not None})
     first = history[0]
+    params = first.params
     terminal: Effect | None = None
     for event in history:
-        if event.params != first.params:
-            raise InputError("CONFLICTING_EFFECT", "Parameters changed within one effect")
+        params = _merge_params(params, event.params)
         if terminal is not None and (
             (event.state == "pending" and event.at > terminal.at)
             or event.state not in ("pending", terminal.state)
@@ -57,7 +90,7 @@ def _resolve(history: list[Effect]) -> Effect:
             raise InputError("CONFLICTING_EFFECT", "Invalid transition after terminal state")
         if event.state != "pending" and terminal is None:
             terminal = event
-    return replace(terminal or first, operation_id=operation_id, attempt_id=origin)
+    return replace(terminal or first, operation_id=operation_id, attempt_id=origin, params=params)
 
 
 def _index_attempts(rows: tuple[Attempt, ...]) -> dict[str, Attempt]:
@@ -109,12 +142,17 @@ def reconcile(evidence: Evidence) -> Index:
         op.attempts[dispatch.attempt_id] = dispatch
 
     histories: dict[str, list[Effect]] = defaultdict(list)
+    observations: list[Effect] = []
     for event in _unique(evidence.effects):
-        histories[event.effect_id].append(event)
+        if event.effect_id is None:
+            observations.append(event)
+        else:
+            histories[event.effect_id].append(event)
     # A provider may expose each half of a link in a different notification.
     # A trusted pair then identifies sibling effects from the same dispatch,
     # even if the gateway export is missing. It never creates a gateway record.
     effects = [_resolve(histories[key]) for key in sorted(histories)]
+    effects.extend(observations)
     links = _dispatch_links(attempts, effects)
     unlinked: list[Effect] = []
     for effect in effects:
