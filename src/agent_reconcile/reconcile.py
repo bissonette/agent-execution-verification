@@ -37,19 +37,19 @@ class Index:
 
 def _one_id(values: set[str]) -> str | None:
     if len(values) > 1:
-        raise InputError("CONFLICTING_LINK", "Inconsistent trusted references for a refund")
+        raise InputError("CONFLICTING_LINK", "Inconsistent trusted references for an effect")
     return next(iter(values), None)
 
 
 def _resolve(history: list[Effect]) -> Effect:
-    """Merge a refund's status history, retaining its original dispatch identity."""
+    """Merge an effect's status history, retaining its original dispatch identity."""
     origin = _one_id({e.attempt_id for e in history if e.attempt_id is not None})
     operation_id = _one_id({e.operation_id for e in history if e.operation_id is not None})
     first = history[0]
     terminal: Effect | None = None
     for event in history:
         if event.params != first.params:
-            raise InputError("CONFLICTING_EFFECT", "Parameters changed within one refund")
+            raise InputError("CONFLICTING_EFFECT", "Parameters changed within one effect")
         if terminal is not None and (
             (event.state == "pending" and event.at > terminal.at)
             or event.state not in ("pending", terminal.state)
@@ -112,7 +112,7 @@ def reconcile(evidence: Evidence) -> Index:
     for event in _unique(evidence.effects):
         histories[event.effect_id].append(event)
     # A provider may expose each half of a link in a different notification.
-    # A trusted pair then identifies sibling refunds from the same dispatch,
+    # A trusted pair then identifies sibling effects from the same dispatch,
     # even if the gateway export is missing. It never creates a gateway record.
     effects = [_resolve(histories[key]) for key in sorted(histories)]
     links = _dispatch_links(attempts, effects)

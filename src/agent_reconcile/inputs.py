@@ -6,24 +6,41 @@ from collections.abc import Iterable, Mapping
 from dataclasses import fields, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TypeAlias
+from typing import Literal, TypeAlias, cast, get_args, overload
 
 from .models import (
     MAX_DELEGATION_DEPTH,
+    AccessChangeParams,
+    AccessRole,
+    ActionParams,
     Attempt,
     ChainGrant,
     Coverage,
     Effect,
+    EmailParams,
     Evidence,
+    FileDeleteParams,
     Grant,
     InputError,
+    IssueCreateParams,
+    IssueState,
+    IssueUpdateParams,
     Params,
     Policy,
     Revoke,
     Scope,
 )
 
-_Record: TypeAlias = Params | Grant | Revoke | Attempt | Effect | Scope | Coverage | Policy
+_Record: TypeAlias = ActionParams | Grant | Revoke | Attempt | Effect | Scope | Coverage | Policy
+_PROFILE_MODELS: dict[str, type[ActionParams]] = {
+    "refund.v1": Params,
+    "refund.chain.v1": Params,
+    "email.send.v1": EmailParams,
+    "file.delete.v1": FileDeleteParams,
+    "access.change.v1": AccessChangeParams,
+    "github.issue.create.v1": IssueCreateParams,
+    "github.issue.update.v1": IssueUpdateParams,
+}
 _UTC_TIME = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)"
 )
@@ -132,26 +149,98 @@ def _coverage(value: object) -> Coverage:
     )
 
 
-def _params(value: object, path: str) -> Params:
-    row = _record(value, Params, path)
-    amount = row["amount_minor"]
-    if type(amount) is not int or amount <= 0:
-        raise InputError("INVALID_INPUT", f"{path}.amount_minor must be a positive integer")
-    currency = _id(row["currency"], f"{path}.currency")
-    if not re.fullmatch("[A-Z]{3}", currency):
-        raise InputError("INVALID_INPUT", f"{path}.currency must be three uppercase letters")
-    if row["action"] != "refund":
-        raise InputError("UNSUPPORTED_POLICY", f"{path}.action is outside refund.v1")
-    return Params(
-        action="refund",
-        payment_id=_id(row["payment_id"], f"{path}.payment_id"),
-        amount_minor=amount,
-        currency=currency,
-    )
+def _positive_integer(value: object, path: str) -> int:
+    if type(value) is not int or value <= 0:
+        raise InputError("INVALID_INPUT", f"{path} must be a positive integer")
+    return value
+
+
+def _role(value: object, path: str) -> AccessRole:
+    if type(value) is not str or value not in get_args(AccessRole):
+        raise InputError("INVALID_INPUT", f"{path} must be a supported access role")
+    return cast(AccessRole, value)
+
+
+@overload
+def _params(
+    value: object, path: str, profile: Literal["refund.v1", "refund.chain.v1"] = "refund.v1"
+) -> Params: ...
+
+
+@overload
+def _params(value: object, path: str, profile: str) -> ActionParams: ...
+
+
+def _params(value: object, path: str, profile: str = "refund.v1") -> ActionParams:
+    """Choose the full schema from policy, never from an event's claimed action."""
+    model = _PROFILE_MODELS.get(profile)
+    if model is None:
+        raise InputError("UNSUPPORTED_POLICY", "Unsupported policy.profile")
+    row = _record(value, model, path)
+    action = "refund" if model is Params else profile.removesuffix(".v1")
+    if type(row["action"]) is not str or row["action"] != action:
+        raise InputError("UNSUPPORTED_POLICY", f"{path}.action is outside {profile}")
+
+    def identifier(name: str) -> str:
+        return _id(row[name], f"{path}.{name}")
+
+    if model is Params:
+        amount = _positive_integer(row["amount_minor"], f"{path}.amount_minor")
+        currency = identifier("currency")
+        if not re.fullmatch("[A-Z]{3}", currency):
+            raise InputError("INVALID_INPUT", f"{path}.currency must be three uppercase letters")
+        return Params("refund", identifier("payment_id"), amount, currency)
+    if model is EmailParams:
+        return EmailParams(
+            action="email.send",
+            sender_id=identifier("sender_id"),
+            recipient_id=identifier("recipient_id"),
+            message_version_id=identifier("message_version_id"),
+        )
+    if model is FileDeleteParams:
+        return FileDeleteParams(
+            action="file.delete",
+            storage_id=identifier("storage_id"),
+            object_id=identifier("object_id"),
+            version_id=identifier("version_id"),
+        )
+    if model is AccessChangeParams:
+        previous = _role(row["previous_role"], f"{path}.previous_role")
+        new = _role(row["new_role"], f"{path}.new_role")
+        if previous == new:
+            raise InputError("INVALID_INPUT", f"{path} requires a change of role")
+        return AccessChangeParams(
+            action="access.change",
+            resource_id=identifier("resource_id"),
+            principal_id=identifier("principal_id"),
+            previous_role=previous,
+            new_role=new,
+        )
+    if model is IssueCreateParams:
+        return IssueCreateParams(
+            action="github.issue.create",
+            repository_id=identifier("repository_id"),
+            title_version_id=identifier("title_version_id"),
+            body_version_id=identifier("body_version_id"),
+        )
+    if model is IssueUpdateParams:
+        state = row["state"]
+        if type(state) is not str or state not in get_args(IssueState):
+            raise InputError("INVALID_INPUT", f"{path}.state must be open or closed")
+        return IssueUpdateParams(
+            action="github.issue.update",
+            repository_id=identifier("repository_id"),
+            issue_number=_positive_integer(row["issue_number"], f"{path}.issue_number"),
+            expected_revision=identifier("expected_revision"),
+            title_version_id=identifier("title_version_id"),
+            body_version_id=identifier("body_version_id"),
+            state=cast(IssueState, state),
+        )
+    raise InputError("UNSUPPORTED_POLICY", "Missing parameter validator for profile")
 
 
 def _approval(
-    value: object, path: str, scope: Scope, *, chain: bool = False
+    value: object, path: str, scope: Scope, *, chain: bool = False, profile: str = "refund.v1"
 ) -> Grant | Revoke:
     kind: object
     if isinstance(value, (Grant, Revoke)):
@@ -185,7 +274,7 @@ def _approval(
         _id(row["approver_id"], f"{path}.approver_id"),
         _id(row["actor_id"], f"{path}.actor_id"),
         expires,
-        _params(row["params"], f"{path}.params"),
+        _params(row["params"], f"{path}.params", profile),
     )
     if not chain:
         return Grant(*common)
@@ -202,7 +291,7 @@ def _approval(
     )
 
 
-def _attempt(value: object, path: str, scope: Scope) -> Attempt:
+def _attempt(value: object, path: str, scope: Scope, *, profile: str = "refund.v1") -> Attempt:
     row = _record(value, Attempt, path, optional=("run_id", "idempotency_key"))
     return Attempt(
         event_id=_id(row["event_id"], f"{path}.event_id"),
@@ -211,17 +300,17 @@ def _attempt(value: object, path: str, scope: Scope) -> Attempt:
         approval_id=_maybe_id(row["approval_id"], f"{path}.approval_id"),
         attempt_id=_id(row["attempt_id"], f"{path}.attempt_id"),
         actor_id=_id(row["actor_id"], f"{path}.actor_id"),
-        params=_params(row["params"], f"{path}.params"),
+        params=_params(row["params"], f"{path}.params", profile),
         run_id=_maybe_id(row.get("run_id"), f"{path}.run_id"),
         idempotency_key=_maybe_id(row.get("idempotency_key"), f"{path}.idempotency_key"),
     )
 
 
-def _effect(value: object, path: str, scope: Scope) -> Effect:
+def _effect(value: object, path: str, scope: Scope, *, profile: str = "refund.v1") -> Effect:
     row = _record(value, Effect, path)
     state = _id(row["state"], f"{path}.state")
     if state not in ("pending", "committed", "failed"):
-        raise InputError("INVALID_INPUT", f"{path}.state is outside refund.v1")
+        raise InputError("INVALID_INPUT", f"{path}.state must be pending, committed or failed")
     return Effect(
         event_id=_id(row["event_id"], f"{path}.event_id"),
         at=_event_time(row, path, scope),
@@ -229,7 +318,7 @@ def _effect(value: object, path: str, scope: Scope) -> Effect:
         attempt_id=_maybe_id(row["attempt_id"], f"{path}.attempt_id"),
         effect_id=_id(row["effect_id"], f"{path}.effect_id"),
         state=state,
-        params=_params(row["params"], f"{path}.params"),
+        params=_params(row["params"], f"{path}.params", profile),
     )
 
 
@@ -300,12 +389,20 @@ def load_policy(source: object) -> Policy:
     if isinstance(source, (str, Path)):
         source = _read_policy(Path(source))
     row = _record(source, Policy, "policy")
-    defaults = (
-        Policy(profile="refund.chain.v1", delegation="chain")
-        if row["profile"] == "refund.chain.v1"
-        else Policy()
-    )
-    for name in ("version", "profile", "authorization_at", "delegation", "max_effects"):
+    profile, delegation = row["profile"], row["delegation"]
+    if type(profile) is not str or profile not in _PROFILE_MODELS:
+        raise InputError("UNSUPPORTED_POLICY", "Unsupported policy.profile")
+    # Keep both original refund profiles strict. New profiles choose the
+    # authority model explicitly without changing the action's wire format.
+    if (
+        type(delegation) is not str
+        or delegation not in ("forbid", "chain")
+        or (profile == "refund.v1" and delegation != "forbid")
+        or (profile == "refund.chain.v1" and delegation != "chain")
+    ):
+        raise InputError("UNSUPPORTED_POLICY", "Unsupported policy.delegation for profile")
+    defaults = Policy(profile=profile, delegation=delegation)
+    for name in ("version", "authorization_at", "max_effects"):
         expected = getattr(defaults, name)
         if type(row[name]) is not type(expected) or row[name] != expected:
             raise InputError("UNSUPPORTED_POLICY", f"Unsupported policy.{name}")
@@ -332,15 +429,21 @@ def parse_evidence(
         scope=window,
         coverage=_coverage(coverage),
         approvals=tuple(
-            _approval(row, f"approvals[{i}]", window, chain=selected.delegation == "chain")
+            _approval(
+                row,
+                f"approvals[{i}]",
+                window,
+                chain=selected.delegation == "chain",
+                profile=selected.profile,
+            )
             for i, row in enumerate(_rows(approvals, "approvals"))
         ),
         attempts=tuple(
-            _attempt(row, f"attempts[{i}]", window)
+            _attempt(row, f"attempts[{i}]", window, profile=selected.profile)
             for i, row in enumerate(_rows(attempts, "attempts"))
         ),
         effects=tuple(
-            _effect(row, f"effects[{i}]", window)
+            _effect(row, f"effects[{i}]", window, profile=selected.profile)
             for i, row in enumerate(_rows(effects, "effects"))
         ),
     )

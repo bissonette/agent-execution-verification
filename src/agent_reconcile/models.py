@@ -1,8 +1,8 @@
-"""Immutable records for an isolated refund verification run."""
+"""Immutable records for one isolated action verification run."""
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Literal, TypeAlias
 
 MAX_DELEGATION_DEPTH = 8
 
@@ -17,10 +17,72 @@ class InputError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class Params:
+    """Original refund parameters shared by both refund profiles."""
+
     action: str
     payment_id: str
     amount_minor: int
     currency: str
+
+
+@dataclass(frozen=True, slots=True)
+class EmailParams:
+    action: Literal["email.send"]
+    sender_id: str
+    recipient_id: str
+    message_version_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class FileDeleteParams:
+    action: Literal["file.delete"]
+    storage_id: str
+    object_id: str
+    version_id: str
+
+
+AccessRole: TypeAlias = Literal["none", "viewer", "editor", "admin"]
+
+
+@dataclass(frozen=True, slots=True)
+class AccessChangeParams:
+    action: Literal["access.change"]
+    resource_id: str
+    principal_id: str
+    previous_role: AccessRole
+    new_role: AccessRole
+
+
+@dataclass(frozen=True, slots=True)
+class IssueCreateParams:
+    action: Literal["github.issue.create"]
+    repository_id: str
+    title_version_id: str
+    body_version_id: str
+
+
+IssueState: TypeAlias = Literal["open", "closed"]
+
+
+@dataclass(frozen=True, slots=True)
+class IssueUpdateParams:
+    action: Literal["github.issue.update"]
+    repository_id: str
+    issue_number: int
+    expected_revision: str
+    title_version_id: str
+    body_version_id: str
+    state: IssueState
+
+
+ActionParams: TypeAlias = (
+    Params
+    | EmailParams
+    | FileDeleteParams
+    | AccessChangeParams
+    | IssueCreateParams
+    | IssueUpdateParams
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +94,7 @@ class Grant:
     approver_id: str
     actor_id: str
     expires_at: datetime
-    params: Params
+    params: ActionParams
     kind: Literal["grant"] = "grant"
 
 
@@ -61,7 +123,7 @@ class Attempt:
     approval_id: str | None
     attempt_id: str
     actor_id: str
-    params: Params
+    params: ActionParams
     run_id: str | None = None
     idempotency_key: str | None = None
 
@@ -74,7 +136,7 @@ class Effect:
     attempt_id: str | None
     effect_id: str
     state: str
-    params: Params
+    params: ActionParams
 
 
 @dataclass(frozen=True, slots=True)

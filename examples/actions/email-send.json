@@ -1,0 +1,95 @@
+{
+  "approvals": [
+    {
+      "event_id": "g1",
+      "kind": "grant",
+      "at": "2026-01-15T12:00:10Z",
+      "operation_id": "op-email.send-17",
+      "approval_id": "ap-1",
+      "approver_id": "staff-3",
+      "actor_id": "support-1",
+      "expires_at": "2026-01-15T12:05:00Z",
+      "params": {
+        "action": "email.send",
+        "sender_id": "mailbox-3",
+        "recipient_id": "contact-8",
+        "message_version_id": "message-v2"
+      }
+    }
+  ],
+  "attempts": [
+    {
+      "operation_id": "op-email.send-17",
+      "approval_id": "ap-1",
+      "params": {
+        "action": "email.send",
+        "sender_id": "mailbox-3",
+        "recipient_id": "contact-8",
+        "message_version_id": "message-v2"
+      },
+      "event_id": "d1",
+      "at": "2026-01-15T12:01:00Z",
+      "actor_id": "support-1",
+      "attempt_id": "try-1",
+      "run_id": "run-A",
+      "idempotency_key": "key-17"
+    },
+    {
+      "operation_id": "op-email.send-17",
+      "approval_id": "ap-1",
+      "params": {
+        "action": "email.send",
+        "sender_id": "mailbox-3",
+        "recipient_id": "contact-8",
+        "message_version_id": "message-v2"
+      },
+      "event_id": "d2",
+      "at": "2026-01-15T12:02:00Z",
+      "actor_id": "support-1",
+      "attempt_id": "try-2",
+      "run_id": "run-B",
+      "idempotency_key": "key-17"
+    }
+  ],
+  "effects": [
+    {
+      "event_id": "e1",
+      "at": "2026-01-15T12:01:02Z",
+      "operation_id": "op-email.send-17",
+      "attempt_id": "try-1",
+      "effect_id": "receipt-1",
+      "state": "committed",
+      "params": {
+        "action": "email.send",
+        "sender_id": "mailbox-3",
+        "recipient_id": "contact-8",
+        "message_version_id": "message-v2"
+      }
+    }
+  ],
+  "scope": {
+    "tenant_id": "shop-A",
+    "provider": "demo-email",
+    "account_id": "workspace-9",
+    "start": "2026-01-15T12:00:00Z",
+    "end": "2026-01-15T12:10:00Z",
+    "expected_operations": [
+      "op-email.send-17"
+    ]
+  },
+  "coverage": {
+    "approvals_until": "2026-01-15T12:10:00Z",
+    "attempts_until": "2026-01-15T12:10:00Z",
+    "effects_until": "2026-01-15T12:10:00Z",
+    "effects_final": true,
+    "clocks_comparable": true
+  },
+  "policy": {
+    "version": 1,
+    "profile": "email.send.v1",
+    "authorization_at": "dispatch",
+    "delegation": "forbid",
+    "max_effects": 1,
+    "require_effect": true
+  }
+}

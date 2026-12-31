@@ -9,9 +9,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from typing import Protocol
 
-from ._review import Record, _field
+from ._review import Record, _adapter_policy, _field
 from .inputs import _attempt, _coverage, _id, _rows, _scope
-from .models import Attempt, Coverage, InputError, Scope
+from .models import Attempt, Coverage, InputError, Policy, Scope
 from .reconcile import _index_attempts
 
 INSTRUMENTATION_SCOPE = "agent_reconcile.gateway"
@@ -42,8 +42,26 @@ def _partition(scope: Scope) -> dict[str, str]:
     }
 
 
+def _event_name(profile: str) -> str:
+    if profile in ("refund.v1", "refund.chain.v1"):
+        return EVENT_NAME
+    return f"agent_reconcile.{profile.removesuffix('.v1')}.dispatch.v1"
+
+
+def _dispatch_event(name: object) -> bool:
+    return (
+        isinstance(name, str)
+        and name.startswith("agent_reconcile.")
+        and name.endswith(".dispatch.v1")
+    )
+
+
 def record_dispatch(
-    span: EventSpan, attempt: Attempt | Record, *, scope: Scope | Record
+    span: EventSpan,
+    attempt: Attempt | Record,
+    *,
+    scope: Scope | Record,
+    policy: Policy | Record = Policy(),
 ) -> None:
     """Record a physical send. Use synthetic or surrogate IDs in a trusted pipeline.
 
@@ -52,7 +70,8 @@ def record_dispatch(
     Calling this on a non-recording span cannot guarantee delivery.
     """
     window = _scope(scope)
-    row = _attempt(attempt, "dispatch", window)
+    profile = _adapter_policy(policy).profile
+    row = _attempt(attempt, "dispatch", window, profile=profile)
     payload = {
         "partition": _partition(window),
         "attempt": {**asdict(row), "at": row.at.isoformat()},
@@ -61,7 +80,7 @@ def record_dispatch(
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (ValueError, TypeError, OverflowError):
         raise InputError("INVALID_DISPATCH", "Cannot encode a gateway event") from None
-    span.add_event(EVENT_NAME, {PAYLOAD_KEY: encoded})
+    span.add_event(_event_name(profile), {PAYLOAD_KEY: encoded})
 
 
 def _invalid_event() -> InputError:
@@ -75,7 +94,7 @@ def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def _decode(raw: object, window: Scope) -> Attempt:
+def _decode(raw: object, window: Scope, profile: str) -> Attempt:
     if not isinstance(raw, str):
         raise _invalid_event()
     try:
@@ -86,7 +105,7 @@ def _decode(raw: object, window: Scope) -> Attempt:
         raise _invalid_event()
     if payload["partition"] != _partition(window):
         raise InputError("DISPATCH_SCOPE_MISMATCH", "Gateway event belongs to another account")
-    return _attempt(payload["attempt"], "dispatch", window)
+    return _attempt(payload["attempt"], "dispatch", window, profile=profile)
 
 
 def _lost(record: object, key: str) -> bool:
@@ -96,14 +115,17 @@ def _lost(record: object, key: str) -> bool:
     return count > 0
 
 
-def _read_span(span: object, window: Scope, gaps: set[str]) -> Iterable[Attempt]:
+def _read_span(span: object, window: Scope, profile: str, gaps: set[str]) -> Iterable[Attempt]:
     if _field(_field(span, "instrumentation_scope"), "name") != INSTRUMENTATION_SCOPE:
         return
     if _lost(span, "dropped_events"):
         gaps.add("DROPPED_EVENTS")
     for event in _rows(_field(span, "events"), "span.events"):
-        if _field(event, "name") != EVENT_NAME:
+        name = _field(event, "name")
+        if not _dispatch_event(name):
             continue
+        if name != _event_name(profile):
+            raise InputError("DISPATCH_PROFILE_MISMATCH", "Unexpected gateway action profile")
         lost = _lost(event, "dropped_attributes")
         if lost:
             gaps.add("DROPPED_ATTRIBUTES")
@@ -112,7 +134,7 @@ def _read_span(span: object, window: Scope, gaps: set[str]) -> Iterable[Attempt]
             if lost:
                 continue
             raise _invalid_event()
-        yield _decode(attrs[PAYLOAD_KEY], window)
+        yield _decode(attrs[PAYLOAD_KEY], window, profile)
 
 
 def read_dispatches(
@@ -121,6 +143,7 @@ def read_dispatches(
     scope: Scope | Record,
     coverage: Coverage | Record,
     expected_attempt_ids: Iterable[str] | None = None,
+    policy: Policy | Record = Policy(),
 ) -> DispatchExport:
     """Extract dispatches from trusted, finished ReadableSpan objects.
 
@@ -131,7 +154,11 @@ def read_dispatches(
     window = _scope(scope)
     guarantees = _coverage(coverage)
     gaps: set[str] = set()
-    rows = (row for span in _rows(spans, "spans") for row in _read_span(span, window, gaps))
+    profile = _adapter_policy(policy).profile
+    rows = (
+        row for span in _rows(spans, "spans")
+        for row in _read_span(span, window, profile, gaps)
+    )
     attempts = _index_attempts(tuple(rows))
     missing: tuple[str, ...] = ()
     unexpected: tuple[str, ...] = ()
@@ -185,7 +212,7 @@ def _counter(record: Record, key: str, forbidden: str) -> int:
 
 def _otlp_events(span: Record) -> Iterable[Record]:
     for event in _objects(span.get("events", [])):
-        if event.get("name") != EVENT_NAME:
+        if not _dispatch_event(event.get("name")):
             continue
         attributes: dict[str, str] = {}
         for item in _objects(event.get("attributes", [])):
@@ -197,7 +224,7 @@ def _otlp_events(span: Record) -> Iterable[Record]:
                 raise _invalid_otlp()
             attributes[PAYLOAD_KEY] = raw
         yield {
-            "name": EVENT_NAME,
+            "name": event["name"],
             "attributes": attributes,
             "dropped_attributes": _counter(
                 event, "droppedAttributesCount", "dropped_attributes_count"
@@ -231,6 +258,7 @@ def read_otlp_dispatches(
     scope: Scope | Record,
     coverage: Coverage | Record,
     expected_attempt_ids: Iterable[str] | None = None,
+    policy: Policy | Record = Policy(),
 ) -> DispatchExport:
     """Read one decoded OTLP JSON trace request using the same rules as the SDK.
 
@@ -242,5 +270,6 @@ def read_otlp_dispatches(
         _otlp_spans(document),
         scope=scope,
         coverage=coverage,
+        policy=policy,
         expected_attempt_ids=expected_attempt_ids,
     )

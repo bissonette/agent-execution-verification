@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from .models import Coverage, Policy, Scope
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 Status = Literal["PASS", "UNKNOWN", "FAIL", "NA"]
 RANK: dict[Status, int] = {"NA": 0, "PASS": 1, "UNKNOWN": 2, "FAIL": 3}
 
@@ -80,7 +80,8 @@ class Report:
                 if op.verdict != "PASS":
                     reasons = ", ".join(f"{f.rule}/{f.code}" for f in op.findings)
                     details.append(f"op-{number} {op.verdict} [{reasons}]")
-            raise AssertionError(f"Refund verification {self.verdict}: " + " | ".join(details))
+            label = "Refund" if self.policy.profile.startswith("refund.") else "Action"
+            raise AssertionError(f"{label} verification {self.verdict}: " + " | ".join(details))
 
     def to_dict(self, *, redact: bool = False) -> dict[str, Any]:
         """Retain references for local investigation or use per-report aliases."""
@@ -96,13 +97,14 @@ class Report:
             source, _, identifier = value.partition(":")
             return f"{source}:{alias(source, identifier)}"
 
+        effect_type = "refund" if self.policy.profile.startswith("refund.") else "effect"
         operations = {}
         for op in self.operations:
             operations[alias("op", op.operation_id)] = {
                 "verdict": op.verdict,
                 "outcome": op.outcome,
                 "min_committed": op.min_committed,
-                "effect_ids": [alias("refund", key) for key in op.effect_ids],
+                "effect_ids": [alias(effect_type, key) for key in op.effect_ids],
                 "rules": dict(op.rules),
                 "findings": [
                     {
@@ -141,5 +143,5 @@ class Report:
                 "clocks_comparable": self.coverage.clocks_comparable,
             },
             "operations": operations,
-            "unlinked": [alias("refund", key) for key in self.unlinked],
+            "unlinked": [alias(effect_type, key) for key in self.unlinked],
         }

@@ -4,16 +4,17 @@ from dataclasses import fields
 from datetime import datetime
 
 from .delegation import Lineage, trace_chain
-from .models import Attempt, ChainGrant, Effect, Evidence, Grant, Params, Revoke
+from .models import ActionParams, Attempt, ChainGrant, Effect, Evidence, Grant, Revoke
 from .reconcile import Index, Operation
 from .report import RANK, Finding, OperationResult, Status
 
 DISPATCH_RULES = ("authorization", "parameter_integrity", "revocation", "expiration")
 
 
-def _differences(left: Params, right: Params) -> tuple[str, ...]:
+def _differences(left: ActionParams, right: ActionParams) -> tuple[str, ...]:
+    # Parsing fixes one exact dataclass for every record in the snapshot.
     return tuple(
-        f.name for f in fields(Params) if getattr(left, f.name) != getattr(right, f.name)
+        f.name for f in fields(left) if getattr(left, f.name) != getattr(right, f.name)
     )
 
 

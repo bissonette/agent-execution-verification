@@ -3,12 +3,15 @@
 import argparse
 import json
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, NoReturn
 
+from ._suite import Suite
 from .api import verify_execution
+from .inputs import load_policy
 from .models import InputError
 from .opentelemetry import read_otlp_dispatches
 
@@ -27,10 +30,17 @@ class _Options:
     output: Path | None
 
 
-def _arguments(argv: list[str] | None) -> _Options:
+@dataclass(frozen=True, slots=True)
+class _SuiteOptions:
+    directory: Path
+    junit: Path | None
+
+
+def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
     parser = _Parser(prog="agent-reconcile", allow_abbrev=False)
-    verify = parser.add_subparsers(required=True).add_parser(
-        "verify", help="Check a refund execution snapshot.", allow_abbrev=False
+    commands = parser.add_subparsers(required=True, dest="command")
+    verify = commands.add_parser(
+        "verify", help="Check one action snapshot.", allow_abbrev=False
     )
     verify.add_argument("--input", type=Path, action="append", required=True, help="JSON snapshot")
     verify.add_argument("--policy", type=Path, action="append", help="External JSON or YAML policy")
@@ -39,9 +49,19 @@ def _arguments(argv: list[str] | None) -> _Options:
         help="One OTLP JSON trace request. Omit attempts from the snapshot.",
     )
     verify.add_argument("--report", type=Path, action="append", help="JSON report file")
+    suite = commands.add_parser(
+        "suite", help="Check a directory of independent snapshots.", allow_abbrev=False
+    )
+    suite.add_argument(
+        "--input", type=Path, action="append", required=True,
+        help="Directory of self-contained JSON snapshots, sorted by filename",
+    )
+    suite.add_argument("--junit", type=Path, action="append", help="Write redacted JUnit XML")
     args = parser.parse_args(argv)
-    if any(values and len(values) > 1 for values in vars(args).values()):
+    if any(isinstance(v, list) and len(v) > 1 for v in vars(args).values()):
         parser.error("Each option can only be supplied once.")
+    if args.command == "suite":
+        return _SuiteOptions(args.input[0], args.junit[0] if args.junit else None)
     policy = args.policy[0] if args.policy else None
     otlp = args.otlp[0] if args.otlp else None
     output = args.report[0] if args.report else None
@@ -109,9 +129,11 @@ def _verify(options: _Options) -> dict[str, Any]:
         snapshot = _load_snapshot(options)
         if options.otlp is None:
             return verify_execution(**snapshot).to_dict(redact=True)
+        snapshot["policy"] = load_policy(snapshot["policy"])
         batch = read_otlp_dispatches(
             _load_object(options.otlp),
             scope=snapshot["scope"],
+            policy=snapshot["policy"],
             coverage=snapshot["coverage"],
             expected_attempt_ids=snapshot.pop("expected_attempt_ids", None),
         )
@@ -129,10 +151,10 @@ def _verify(options: _Options) -> dict[str, Any]:
         return _error("INPUT_IO_ERROR")
 
 
-def _protect_inputs(output: Path, options: _Options) -> None:
+def _protect_inputs(output: Path, sources: Iterable[Path | None]) -> None:
     try:
         destination = output.resolve()
-        for path in (options.source, options.policy, options.otlp):
+        for path in sources:
             if path is None:
                 continue
             if destination == path.resolve() or (
@@ -158,6 +180,27 @@ def _write_report(output: Path, content: str) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def _run_suite(options: _SuiteOptions) -> int:
+    try:
+        sources = sorted(
+            (p for p in options.directory.iterdir() if p.suffix.lower() == ".json"),
+            key=lambda p: p.name,
+        )
+        if any(p.is_symlink() or not p.is_file() for p in sources):
+            raise InputError("INVALID_SUITE_INPUT", "Only regular snapshot files are supported")
+    except OSError as exc:
+        raise InputError("INPUT_IO_ERROR", "Could not read the snapshot directory") from exc
+    if options.junit is not None:
+        _protect_inputs(options.junit, sources)
+        if options.junit.suffix.lower() == ".json":
+            raise InputError("INVALID_REPORT_PATH", "JUnit output cannot be a JSON test input")
+    suite = Suite.from_reports(_verify(_Options(p, None, None, None)) for p in sources)
+    if options.junit is not None:
+        _write_report(options.junit, suite.junit())
+    print(json.dumps(suite.summary(), sort_keys=True))
+    return suite.exit_code
+
+
 def main(argv: list[str] | None = None) -> int:
     """Return 0 for PASS, 1 for FAIL, 2 for UNKNOWN, or 3 for ERROR."""
     try:
@@ -169,9 +212,11 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
     try:
+        if isinstance(options, _SuiteOptions):
+            return _run_suite(options)
         output = options.output
         if output is not None:
-            _protect_inputs(output, options)
+            _protect_inputs(output, (options.source, options.policy, options.otlp))
         result = _verify(options)
         content = json.dumps(result, sort_keys=True, allow_nan=False) + "\n"
         if output is None:
@@ -181,7 +226,10 @@ def main(argv: list[str] | None = None) -> int:
             print(result["verdict"], *result["reason_codes"])
         return int(result["exit_code"])
     except InputError as exc:
-        print("ERROR", exc.code, file=sys.stderr)
+        code = exc.code
     except OSError:
-        print("ERROR REPORT_IO_ERROR", file=sys.stderr)
+        code = "REPORT_IO_ERROR"
+    if isinstance(options, _SuiteOptions):
+        print(json.dumps({**_error(code), "junit_written": False}, sort_keys=True))
+    print("ERROR", code, file=sys.stderr)
     return 3

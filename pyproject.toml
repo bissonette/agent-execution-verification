@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-reconcile"
-version = "0.4.0"
-description = "Reconcile AI agent approvals, dispatches and external refund effects in CI"
+version = "0.5.0"
+description = "Verify AI agent approvals, gateway requests and external effects in CI"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

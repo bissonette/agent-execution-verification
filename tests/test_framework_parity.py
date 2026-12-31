@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import patch
 
 from agent_reconcile import Report, verify_execution
-from examples import langgraph_refund, openai_refund
+from examples import action_replay, langgraph_refund, openai_refund
 
 HAS_EXTRAS = all(
     find_spec(name) is not None
@@ -55,11 +55,12 @@ class FrameworkParityTests(unittest.IsolatedAsyncioTestCase):
         tracer = provider.get_tracer(INSTRUMENTATION_SCOPE)
         for row in journal:
             with tracer.start_as_current_span("gateway") as span:
-                record_dispatch(span, row, scope=evidence["scope"])
+                record_dispatch(span, row, scope=evidence["scope"], policy=evidence["policy"])
         batch = read_dispatches(
             reversed(exporter.get_finished_spans()),
             scope=evidence["scope"],
             coverage=evidence["coverage"],
+            policy=evidence["policy"],
             expected_attempt_ids=manifest,
         )
         self.assertEqual(batch.gaps, ())
@@ -67,6 +68,13 @@ class FrameworkParityTests(unittest.IsolatedAsyncioTestCase):
         # Approvals and effects stay with the reviewer and SQLite provider.
         transported = {**evidence, "attempts": batch.attempts, "coverage": batch.coverage}
         return verify_execution(**transported)
+
+    def test_action_replays_survive_real_span_export(self) -> None:
+        for action, failure in action_replay.SCENARIOS.items():
+            for mode in ("safe", failure):
+                with self.subTest(action=action, mode=mode):
+                    evidence = action_replay.snapshot(action, mode)
+                    self.assertEqual(self.via_telemetry(evidence), verify_execution(**evidence))
 
     async def test_full_and_redacted_reports_agree_across_transports(self) -> None:
         expected = {
