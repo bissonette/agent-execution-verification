@@ -1,4 +1,6 @@
-# Refund evidence from OpenTelemetry
+# Action evidence from OpenTelemetry
+
+The examples below use a refund. For [other action profiles](actions.md), pass the selected `policy` to `record_dispatch`, `read_dispatches` and `read_otlp_dispatches`. The CLI uses the snapshot or external policy automatically. The event name includes the action, for example `agent_reconcile.file.delete.dispatch.v1`. Each gateway export must contain only one action type.
 
 A refund gateway emits an event for each physical send. The verifier checks the observed attempt IDs against the gateway's independent journal. The approval service and payment ledger remain separate inputs.
 

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from ._review import Record, _field, _review_scope, _ReviewedAction
+from ._review import DEFAULT_POLICY, Record, _field, _review_scope, _ReviewedAction
 from .inputs import _id, _params
 from .models import ActionParams, Attempt, Grant, InputError, Policy, Scope
 
@@ -47,7 +47,7 @@ def bind_interrupt(
     grant: Grant | Record,
     scope: Scope | Record,
     thread_id: str,
-    policy: Policy | Record = Policy(),
+    policy: Policy | Record = DEFAULT_POLICY,
 ) -> InterruptBinding:
     """Compare the proposed interrupt value to an external decision before resume.
 

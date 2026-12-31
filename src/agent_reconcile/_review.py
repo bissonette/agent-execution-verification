@@ -9,6 +9,7 @@ from .inputs import _approval, _attempt, _scope, load_policy
 from .models import ActionParams, Attempt, Grant, InputError, Policy, Scope
 
 Record: TypeAlias = Mapping[str, object]
+DEFAULT_POLICY = Policy()
 
 
 def _field(obj: object, key: str) -> object:

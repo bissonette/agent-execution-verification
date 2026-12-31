@@ -9,8 +9,8 @@ from typing import Any
 from unittest.mock import patch
 
 from agent_reconcile import Attempt, InputError, Policy, verify_execution
-from agent_reconcile.langgraph import bind_interrupt
-from agent_reconcile.openai_agents import bind_tool
+from agent_reconcile.langgraph import InterruptBinding, bind_interrupt
+from agent_reconcile.openai_agents import ToolBinding, bind_tool
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 CHANGES = {
@@ -65,7 +65,11 @@ class ActionAdapterTests(unittest.TestCase):
                 for binding in (tool, graph):
                     self.assertEqual(binding.profile, data["policy"]["profile"])
 
-                def dispatch(row: dict[str, Any]) -> Attempt:
+                def dispatch(
+                    row: dict[str, Any],
+                    tool: ToolBinding = tool,
+                    graph: InterruptBinding = graph,
+                ) -> Attempt:
                     gateway = {
                         k: v for k, v in row.items() if k not in ("operation_id", "approval_id")
                     }

@@ -83,7 +83,7 @@ class ActionInputTests(unittest.TestCase):
                         self.assertIs(type(row.params), type(params))
                         self.assertFalse(hasattr(row.params, "__dict__"))
                         with self.assertRaises(FrozenInstanceError):
-                            setattr(row.params, "action", "different")
+                            row.params.action = "different"
 
     def test_chain_opt_in_enforces_the_grant_shape_in_both_directions(self) -> None:
         for profile, params in PROFILES.items():

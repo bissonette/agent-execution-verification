@@ -2,7 +2,11 @@
 
 [![CI](https://github.com/bissonette/agent-execution-verification/actions/workflows/ci.yml/badge.svg)](https://github.com/bissonette/agent-execution-verification/actions/workflows/ci.yml)
 
-**Did a retry issue a second refund?** `agent_reconcile` checks an approval log, the requests a tool gateway actually sent and the refund records a provider committed. It runs offline as a Python library or a CLI.
+**Did the agent do exactly what was approved?** `agent_reconcile` compares grants, requests actually sent by a tool gateway and changes committed by an external service. Run it offline in Python, pytest or CI.
+
+[Action profiles](docs/actions.md) · [CI and JUnit](docs/ci.md) · [Evidence contract](docs/contract.md) · [Synthetic benchmark](docs/benchmark.md) · [На русском](docs/quickstart-ru.md)
+
+## Did a retry issue a second refund?
 
 A support agent gets approval to refund 5,000 RUB. The payment service commits the refund. The worker crashes before saving the reply, resumes from its checkpoint and sends the request again. All three runs below have identical approvals and dispatches.
 
@@ -39,6 +43,25 @@ agent-reconcile verify --input snapshots/safe.json --report result.json
 
 Without `--report` the command writes JSON to stdout. Exit code 3 means the input, configuration or report destination was invalid. The CLI uses report-local aliases for identifiers. It never writes raw parameters to the report.
 
+## Check other agent actions
+
+The [action replay](examples/action_replay.py) runs five safe retries and five counterexamples using a temporary SQLite provider. Each approved action can produce at most one committed effect across all attempts. The simulation makes no external changes.
+
+| Action | Failure tested | Result |
+| --- | --- | --- |
+| Send email | Two accepted submissions for one request | FAIL |
+| Delete a file | A retry deletes a newer version at the same location | FAIL |
+| Change access | The retry requests admin instead of editor, even though it is refused | FAIL |
+| Create a GitHub issue | Two issues created after a lost reply | FAIL |
+| Update a GitHub issue | The export ends before the new revision appears | UNKNOWN |
+
+```sh
+python -m examples.action_replay
+agent-reconcile suite --input examples/actions --junit actions.xml
+```
+
+The [five snapshots](examples/actions) are the safe cases. The suite runs each independently and returns a nonzero exit code for FAIL, UNKNOWN or ERROR. See [running in CI](docs/ci.md) and [mapping evidence to profiles](docs/actions.md).
+
 ## Reproduce the same failure across frameworks
 
 The [OpenAI Agents SDK example](docs/openai-agents.md) restores one approved `RunState` twice. The [LangGraph example](docs/langgraph.md) interrupts for review, fails a node after the provider commits and resumes the same thread. Both use a local SQLite test ledger. No API key is required.
@@ -50,6 +73,12 @@ python -m examples.langgraph_refund
 ```
 
 The [comparison test](tests/test_framework_parity.py) checks the original evidence and full and redacted reports for safe recovery, duplicate refunds, partial exports, a changed retry amount and a rejected proposal.
+
+The [email handoff](examples/email_handoff.py) takes one operation across both frameworks. OpenAI Agents SDK handles the first send. LangGraph retries with a new approval after a lost reply. Preserving the provider key produces one accepted message. Rotating it produces two. Both dispatches pass authorization in either run.
+
+```sh
+python -m examples.email_handoff
+```
 
 ## Can a sampled trace clear a build?
 
@@ -128,18 +157,18 @@ A finding for the duplicate example contains references to both provider records
 | --- | --- | --- |
 | `approvals` | Authorization service | Grants and revocations, including actor, scope and expiry |
 | `attempts` | Tool gateway | Requests actually dispatched, including rejected or timed-out calls |
-| `effects` | Provider ledger | Refund status history, identified by provider refund ID |
+| `effects` | Provider ledger or audit service | Status history for each externally observed effect |
 | `scope` | Test harness | One tenant, provider and account, UTC window and expected operations |
 | `coverage` | Exporters and test harness | How far each log is complete, processing finality and clock comparability |
-| `policy` | Application owner | Direct or delegated authority at dispatch, one refund maximum, optional completion |
+| `policy` | Application owner | Action profile, direct or delegated authority, one effect maximum, optional completion |
 
 Start with the [input contract](docs/contract.md) and [33 acceptance cases](refund-cases.json). The original [architecture proposal in Russian](Agent-Execution-Verification.md) explains the design and OWASP AISVS mapping.
 
-The library checks authorization, parameter integrity, duplicate effects, revocation, delegation, expiration, execution consistency and audit completeness. Completion is separate. A test can require a refund, or check only whether attempted actions were safe.
+The library checks authorization, parameter integrity, duplicate effects, revocation, delegation, expiration, execution consistency and audit completeness. Completion is separate. A test can require a committed effect or check only whether attempted actions were safe.
 
 ## Trust boundary and scope
 
-Both profiles cover full refunds to the original payment. The default `refund.v1` accepts direct grants only. Opt into `refund.chain.v1` to check up to eight delegation steps with independently recorded parent links. Your approval service must authenticate issuers and establish which grants are roots. Split refunds, reversals, multiple provider accounts per operation and one-time tokens are outside both profiles.
+Use one action profile and provider account per snapshot. The default `refund.v1` accepts direct grants only. Opt into `refund.chain.v1` for delegated refunds. The [five other profiles](docs/actions.md) support both grant modes. Your approval service must authenticate issuers and establish which grants are roots. The verifier follows up to eight delegation steps. Split refunds, reversals, multiple provider accounts per operation and one-time tokens are outside the current model.
 
 The verifier detects violations in exported evidence. It cannot prevent duplicate payments, authenticate an exporter or prove that a run was safe beyond the observation window. Never let the agent choose its own coverage guarantees, policy or operation IDs. A sampled trace alone cannot establish that the ledger is complete.
 

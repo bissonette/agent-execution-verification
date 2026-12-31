@@ -1,11 +1,11 @@
-# Refund evidence contract
+# Action evidence contract
 
-Version 1 consumes one isolated snapshot of one tenant, payment provider and merchant account. JSON names match the keyword arguments of `verify_execution`. The library also accepts typed records and iterables of records. See [the fixtures](../refund-cases.json) for examples. Each fixture's `input` is a standalone CLI snapshot.
+Version 1 consumes one isolated snapshot of one action profile, tenant, provider and account. JSON names match the keyword arguments of `verify_execution`. The library also accepts typed records and iterables of records. See [action profiles](actions.md) for all parameter schemas and [the refund fixtures](../refund-cases.json) for the original cases. Each fixture's `input` is a standalone CLI snapshot.
 
 ## Build a snapshot
 
 1. Assign an application-owned `operation_id` before the first dispatch. Persist it outside the worker checkpoint and send it through a trusted channel to the provider. Keep it across retries and new approval decisions. Two independently approved refunds of equal value need different operation IDs.
-2. Export grants and revocations from the approval service, requests at the gateway boundary and durable refund records from the provider. Preserve all relevant history from the start of the operation, including grants before any restart.
+2. Export grants and revocations from the approval service, requests at the gateway boundary and durable effects from the provider. Preserve all relevant history from the start of the operation, including grants before any restart.
 3. Pick the expected operation IDs before inspecting the logs. State which intervals the sources cover and whether the provider has settled all attempts. Use `coverage: {}` if nothing is guaranteed.
 4. Choose a policy independently of the records under test. When using an external policy, remove the inline `policy` key. A snapshot cannot select a local policy path through the CLI.
 
@@ -28,9 +28,9 @@ Every event has an `event_id` unique within its source and `at` in UTC. The acce
 | `attempts[]` | `operation_id`, `approval_id` (null if explicitly absent), `attempt_id`, `actor_id`, `params`. Optional `run_id` and `idempotency_key` |
 | `effects[]` | `operation_id` and `attempt_id` (null if unknown), `effect_id`, `state`, `params` |
 
-In `refund.chain.v1`, every grant also requires `parent_approval_id` (null for a root) and `remaining_depth` (integer from 0 to 8). The Python type is `ChainGrant`. Both fields are rejected under the direct profile. All events in the approval service, including revocations, must use one comparable timeline.
+In chain mode, every grant also requires `parent_approval_id` (null for a root) and `remaining_depth` (integer from 0 to 8). The Python type is `ChainGrant`. Both fields are rejected under direct authorization. All events in the approval service, including revocations, must use one comparable timeline.
 
-`params` contains exactly `action` ("refund"), `payment_id`, positive integer `amount_minor` and uppercase three-letter `currency`. Convert provider data to integer minor units without floating-point rounding. Use stable surrogate IDs where possible.
+For refunds, `params` contains exactly `action` ("refund"), `payment_id`, positive integer `amount_minor` and uppercase three-letter `currency`. Convert provider data to integer minor units without floating-point rounding. For email, file, access and issue operations, select the appropriate [profile and parameter fields](actions.md). Each supports `delegation: forbid` and `delegation: chain`. Use stable surrogate IDs where possible.
 
 Each attempt is a physical dispatch. An effect's attempt ID identifies the **originating** dispatch. A retry returning the same object is not a second origin. Repeated notifications and a transition from `pending` to `committed` or `failed` describe one object. Conflicting terminal states, changing object parameters, incompatible links and conflicting copies of an event produce input errors.
 

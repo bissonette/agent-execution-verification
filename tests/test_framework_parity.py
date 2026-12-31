@@ -76,6 +76,32 @@ class FrameworkParityTests(unittest.IsolatedAsyncioTestCase):
                     evidence = action_replay.snapshot(action, mode)
                     self.assertEqual(self.via_telemetry(evidence), verify_execution(**evidence))
 
+    async def test_two_frameworks_and_two_approvals_share_one_email_effect_budget(self) -> None:
+        from examples.email_handoff import snapshot
+
+        for rotate_key, count in ((False, 1), (True, 2)):
+            with self.subTest(rotate_key=rotate_key):
+                data = await snapshot(rotate_key=rotate_key)
+                self.assertEqual(data["policy"]["profile"], "email.send.v1")
+                grants, attempts = data["approvals"], data["attempts"]
+                self.assertEqual(len(grants), 2)
+                self.assertEqual(len(attempts), 2)
+                self.assertEqual(len({a["operation_id"] for a in attempts}), 1)
+                for field in ("actor_id", "approval_id", "run_id", "attempt_id"):
+                    self.assertNotEqual(attempts[0][field], attempts[1][field])
+                self.assertEqual(
+                    [a["approval_id"] for a in attempts], [g["approval_id"] for g in grants]
+                )
+                self.assertEqual(len({a["idempotency_key"] for a in attempts}), count)
+                self.assertEqual(attempts[0]["params"], attempts[1]["params"])
+                self.assertEqual(len(data["effects"]), count)
+                report = verify_execution(**data)
+                self.assertEqual(self.via_telemetry(data), report)
+                self.assertEqual(report.operations[0].min_committed, count)
+                self.assertEqual(dict(report.operations[0].rules)["authorization"], "PASS")
+                self.assertEqual(report.verdict, "FAIL" if rotate_key else "PASS")
+                self.assertEqual(report.reason_codes, ("DUPLICATE_EFFECT",) if rotate_key else ())
+
     async def test_full_and_redacted_reports_agree_across_transports(self) -> None:
         expected = {
             "safe": "PASS",

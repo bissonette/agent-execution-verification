@@ -18,6 +18,9 @@ For changes to verdicts, include a minimal failing example, a neighboring safe c
 - `checks.py` evaluates each reconstructed operation independently.
 - `report.py` aggregates results and controls serialization.
 - `cli.py` handles local file boundaries and exit codes.
+- `_suite.py` summarizes independent snapshots for CI and generates JUnit XML.
+
+When adding an [action profile](docs/actions.md), define the trusted effect identity and finality rule first. Specify every approved field in a frozen model, validate it on grants, attempts and effects, and test changes to each field individually. Include a safe replay and an adversarial or incomplete case. Run `python -m examples.action_replay` and `agent-reconcile suite --input examples/actions --junit actions.xml` from the checkout.
 
 The [fixture set](refund-cases.json) is a specification. Do not regenerate expected results from the code being tested. Assert exact verdicts, operation IDs, outcomes and counts. Rule and reason assertions in each case are required subsets so additional diagnostics can be added independently. Use synthetic data only.
 

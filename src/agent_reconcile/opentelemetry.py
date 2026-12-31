@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, replace
 from typing import Protocol
 
-from ._review import Record, _adapter_policy, _field
+from ._review import DEFAULT_POLICY, Record, _adapter_policy, _field
 from .inputs import _attempt, _coverage, _id, _rows, _scope
 from .models import Attempt, Coverage, InputError, Policy, Scope
 from .reconcile import _index_attempts
@@ -61,7 +61,7 @@ def record_dispatch(
     attempt: Attempt | Record,
     *,
     scope: Scope | Record,
-    policy: Policy | Record = Policy(),
+    policy: Policy | Record = DEFAULT_POLICY,
 ) -> None:
     """Record a physical send. Use synthetic or surrogate IDs in a trusted pipeline.
 
@@ -143,7 +143,7 @@ def read_dispatches(
     scope: Scope | Record,
     coverage: Coverage | Record,
     expected_attempt_ids: Iterable[str] | None = None,
-    policy: Policy | Record = Policy(),
+    policy: Policy | Record = DEFAULT_POLICY,
 ) -> DispatchExport:
     """Extract dispatches from trusted, finished ReadableSpan objects.
 
@@ -258,7 +258,7 @@ def read_otlp_dispatches(
     scope: Scope | Record,
     coverage: Coverage | Record,
     expected_attempt_ids: Iterable[str] | None = None,
-    policy: Policy | Record = Policy(),
+    policy: Policy | Record = DEFAULT_POLICY,
 ) -> DispatchExport:
     """Read one decoded OTLP JSON trace request using the same rules as the SDK.
 

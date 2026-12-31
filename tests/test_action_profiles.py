@@ -40,7 +40,12 @@ def _snapshot(action: str, *, chain: bool = False) -> dict[str, Any]:
     profile = f"{action}.v1"
     if action == "refund":
         profile = "refund.chain.v1" if chain else "refund.v1"
-        params = dict(action=action, payment_id="private-payment", amount_minor=400, currency="EUR")
+        params = {
+            "action": action,
+            "payment_id": "private-payment",
+            "amount_minor": 400,
+            "currency": "EUR",
+        }
     else:
         params = {"action": action, **{key: _values(key)[0] for key in FIELDS[action]}}
     approvals = []

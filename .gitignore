@@ -10,6 +10,9 @@ build/
 .coverage*
 htmlcov/
 coverage.xml
+actions.xml
+integration.xml
+result.json
 .ruff_cache/
 .mypy_cache/
 .idea/
