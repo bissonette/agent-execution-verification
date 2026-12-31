@@ -11,7 +11,7 @@ Version 1 consumes one isolated snapshot of one tenant, payment provider and mer
 
 ```sh
 python -m pip install ".[yaml]"
-agent-reconcile verify --input run-without-policy.json --policy examples/security.yaml
+agent-reconcile verify --input examples/run-without-policy.json --policy examples/security.yaml
 ```
 
 JSON policy files work with the base installation. A policy must contain all six fields in [the example](../examples/security.yaml). Only `require_effect` varies in v1. Set it to false if an authorized request may end in a final refusal. An approval alone does not obligate the system to perform a refund.

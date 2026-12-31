@@ -7,12 +7,19 @@ from pathlib import Path
 from typing import Any
 
 from agent_reconcile import InputError, Policy, verify_execution
+from agent_reconcile.report import aggregate
 
 FIXTURES = Path(__file__).resolve().parents[1] / "refund-cases.json"
 CASES = {case["id"]: case["input"] for case in json.loads(FIXTURES.read_bytes())["cases"]}
 
 
 class ReconciliationTests(unittest.TestCase):
+    def test_empty_or_inapplicable_checks_do_not_pass(self) -> None:
+        self.assertEqual(aggregate([]), "UNKNOWN")
+        self.assertEqual(aggregate(["NA", "NA"]), "UNKNOWN")
+        self.assertEqual(aggregate(["NA", "PASS"]), "PASS")
+        self.assertEqual(aggregate(["PASS", "UNKNOWN", "FAIL"]), "FAIL")
+
     def setUp(self) -> None:
         self.run_data: dict[str, Any] = deepcopy(CASES["retry_one_effect"])
 

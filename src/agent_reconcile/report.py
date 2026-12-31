@@ -12,7 +12,9 @@ RANK: dict[Status, int] = {"NA": 0, "PASS": 1, "UNKNOWN": 2, "FAIL": 3}
 
 
 def aggregate(statuses: list[Status]) -> Status:
-    result = max(statuses, key=RANK.__getitem__, default="NA")
+    if not statuses:
+        return "UNKNOWN"
+    result: Status = max(statuses, key=RANK.__getitem__)
     return "UNKNOWN" if result == "NA" else result
 
 

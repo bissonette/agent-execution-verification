@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,14 @@ CASES_PATH = Path(__file__).resolve().parents[1] / "refund-cases.json"
 
 
 class RefundContractTests(unittest.TestCase):
+    @unittest.skipIf(find_spec("yaml") is None, "optional PyYAML extra is unavailable")
+    def test_documented_external_policy(self) -> None:
+        examples = CASES_PATH.parent / "examples"
+        data = json.loads((examples / "run-without-policy.json").read_bytes())
+        report = verify_execution(**data, policy=examples / "security.yaml")
+        report.assert_passed()
+        self.assertEqual(report.operations[0].effect_ids, ("ref-41",))
+
     def test_refund_examples(self) -> None:
         cases = json.loads(CASES_PATH.read_text(encoding="utf-8"))["cases"]
         self.assertEqual(len(cases), 33)
