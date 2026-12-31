@@ -21,6 +21,13 @@ For changes to verdicts, include a minimal failing example, a neighboring safe c
 
 The [fixture set](refund-cases.json) is a specification. Do not regenerate expected results from the code being tested. Assert exact verdicts, operation IDs, outcomes and counts. Rule and reason assertions in each case are required subsets so additional diagnostics can be added independently. Use synthetic data only.
 
-For the [SDK tests](docs/openai-agents.md), install `python -m pip install -e ".[dev,openai]" pytest-socket`. The Linux integration job disables network sockets during testing. The core library must still work without the SDK.
+Run all integrations in a Python 3.12 environment. The Linux jobs disable network sockets during these tests and fail on any skip. The core library and the OTLP JSON reader must still work without optional SDKs.
+
+```sh
+python -m pip install -e ".[dev,openai,langgraph,otel]" pytest-socket
+python -m pytest -q --disable-socket --allow-unix-socket tests/test_openai_live_sdk.py tests/test_langgraph_live.py tests/test_otel_live.py tests/test_framework_parity.py
+```
+
+The [framework comparison](tests/test_framework_parity.py) requires identical evidence from two independently executed recovery scenarios. It also checks that the [telemetry transport](docs/opentelemetry.md) preserves the report. When adding an adapter, exercise real control flow, a rejected decision and a failure after the external commit.
 
 The [synthetic benchmark](docs/benchmark.md) uses separate simulation and observation steps. CI compares the CPython 3.12 output against the checked-in JSON. If the experiment changes, explain the reason for each metric change before updating that file.

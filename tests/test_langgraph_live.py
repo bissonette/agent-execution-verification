@@ -73,7 +73,9 @@ class LangGraphReplayTests(unittest.TestCase):
     def test_payload_cannot_override_the_reviewers_limit(self) -> None:
         grant = langgraph_refund._grant()
         grant["params"]["amount_minor"] = 499_999
-        with patch.object(langgraph_refund, "_grant", return_value=grant):
-            with self.assertRaises(InputError) as caught:
-                langgraph_refund.snapshot("safe")
+        with (
+            patch.object(langgraph_refund, "_grant", return_value=grant),
+            self.assertRaises(InputError) as caught,
+        ):
+            langgraph_refund.snapshot("safe")
         self.assertEqual(caught.exception.code, "SDK_GRANT_MISMATCH")

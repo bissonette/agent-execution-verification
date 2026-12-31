@@ -39,13 +39,40 @@ agent-reconcile verify --input snapshots/safe.json --report result.json
 
 Without `--report` the command writes JSON to stdout. Exit code 3 means the input, configuration or report destination was invalid. The CLI uses report-local aliases for identifiers. It never writes raw parameters to the report.
 
-## OpenAI Agents SDK
+## Reproduce the same failure across frameworks
 
-The [SDK example](docs/openai-agents.md) pauses a scripted refund for approval, stores the approved `RunState` and restores it twice. It also checks rejection and a retry that changes the amount by one minor unit. All payments use a local SQLite test ledger.
+The [OpenAI Agents SDK example](docs/openai-agents.md) restores one approved `RunState` twice. The [LangGraph example](docs/langgraph.md) interrupts for review, fails a node after the provider commits and resumes the same thread. Both use a local SQLite test ledger. No API key is required.
 
 ```sh
-python -m pip install ".[openai]"
+python -m pip install ".[openai,langgraph]"
 python -m examples.openai_refund
+python -m examples.langgraph_refund
+```
+
+The [comparison test](tests/test_framework_parity.py) checks the original evidence and full and redacted reports for safe recovery, duplicate refunds, partial exports, a changed retry amount and a rejected proposal.
+
+## Can a sampled trace clear a build?
+
+The [OpenTelemetry adapter](docs/opentelemetry.md) reads explicit gateway events. It compares observed attempt IDs with a separate list of physical requests from the gateway. A missing request makes the dispatch history incomplete. Two committed refunds in the ledger still prove a duplicate.
+
+```mermaid
+flowchart TD
+    SDK["OpenAI Agents SDK or LangGraph"] --> GW["Tool gateway"]
+    GW --> Pay["Payment provider"]
+    GW --> Events["OTLP dispatch events"]
+    GW --> IDs["Independent send journal"]
+    Events --> Import["Check dispatch coverage"]
+    IDs --> Import
+    Import --> Verify["Verify execution"]
+    Pay --> Ledger["Committed refunds"]
+    Ledger --> Verify
+    Grants["Approval and revocation history"] --> Verify
+```
+
+Try a saved OTLP JSON request using only the base package.
+
+```sh
+agent-reconcile verify --input examples/otel/snapshot.json --otlp examples/otel/traces.json --report result.json
 ```
 
 ## What if another agent retries?

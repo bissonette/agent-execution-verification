@@ -65,7 +65,8 @@ class FrameworkParityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(batch.gaps, ())
         self.assertCountEqual([row.attempt_id for row in batch.attempts], manifest)
         # Approvals and effects stay with the reviewer and SQLite provider.
-        return verify_execution(**{**evidence, "attempts": batch.attempts, "coverage": batch.coverage})
+        transported = {**evidence, "attempts": batch.attempts, "coverage": batch.coverage}
+        return verify_execution(**transported)
 
     async def test_full_and_redacted_reports_agree_across_transports(self) -> None:
         expected = {

@@ -3,12 +3,14 @@
 import argparse
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, NoReturn
 
 from .api import verify_execution
 from .models import InputError
+from .opentelemetry import read_otlp_dispatches
 
 
 class _Parser(argparse.ArgumentParser):
@@ -17,20 +19,33 @@ class _Parser(argparse.ArgumentParser):
         raise InputError("INVALID_ARGUMENTS", "See agent-reconcile verify --help.")
 
 
-def _arguments(argv: list[str] | None) -> tuple[Path, Path | None, Path | None]:
+@dataclass(frozen=True, slots=True)
+class _Options:
+    source: Path
+    policy: Path | None
+    otlp: Path | None
+    output: Path | None
+
+
+def _arguments(argv: list[str] | None) -> _Options:
     parser = _Parser(prog="agent-reconcile", allow_abbrev=False)
     verify = parser.add_subparsers(required=True).add_parser(
         "verify", help="Check a refund execution snapshot.", allow_abbrev=False
     )
     verify.add_argument("--input", type=Path, action="append", required=True, help="JSON snapshot")
     verify.add_argument("--policy", type=Path, action="append", help="External JSON or YAML policy")
+    verify.add_argument(
+        "--otlp", type=Path, action="append",
+        help="One OTLP JSON trace request. Omit attempts from the snapshot.",
+    )
     verify.add_argument("--report", type=Path, action="append", help="JSON report file")
     args = parser.parse_args(argv)
-    if any(len(values) > 1 for values in (args.input, args.policy or [], args.report or [])):
+    if any(values and len(values) > 1 for values in vars(args).values()):
         parser.error("Each option can only be supplied once.")
     policy = args.policy[0] if args.policy else None
+    otlp = args.otlp[0] if args.otlp else None
     output = args.report[0] if args.report else None
-    return args.input[0], policy, output
+    return _Options(args.input[0], policy, otlp, output)
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -46,7 +61,7 @@ def _reject_constant(_value: str) -> NoReturn:
     raise InputError("INVALID_JSON", "Non-finite numbers are not JSON values.")
 
 
-def _load_snapshot(source: Path, policy: Path | None) -> dict[str, Any]:
+def _load_object(source: Path) -> dict[str, Any]:
     try:
         snapshot: object = json.loads(
             source.read_text(encoding="utf-8"),
@@ -56,10 +71,16 @@ def _load_snapshot(source: Path, policy: Path | None) -> dict[str, Any]:
     except InputError:
         raise
     except (ValueError, RecursionError) as exc:
-        raise InputError("INVALID_JSON", "Expected a UTF-8 JSON snapshot.") from exc
+        raise InputError("INVALID_JSON", "Expected a UTF-8 JSON document.") from exc
 
     if not isinstance(snapshot, dict):
         raise InputError("INVALID_INPUT", "Expected one JSON object.")
+    return snapshot
+
+
+def _load_snapshot(options: _Options) -> dict[str, Any]:
+    snapshot = _load_object(options.source)
+    policy = options.policy
     if ("policy" in snapshot) == (policy is not None):
         raise InputError("POLICY_SOURCE", "Supply exactly one policy.")
     if policy is not None:
@@ -67,7 +88,14 @@ def _load_snapshot(source: Path, policy: Path | None) -> dict[str, Any]:
     elif not isinstance(snapshot["policy"], dict):
         # An untrusted snapshot cannot select a local file to read.
         raise InputError("INVALID_POLICY", "An inline policy must be an object.")
-    if set(snapshot) != {"scope", "coverage", "approvals", "attempts", "effects", "policy"}:
+    required = {"scope", "coverage", "approvals", "effects", "policy"}
+    if options.otlp is None:
+        required.add("attempts")
+    elif "expected_attempt_ids" in snapshot:
+        required.add("expected_attempt_ids")
+        if not isinstance(snapshot["expected_attempt_ids"], list):
+            raise InputError("INVALID_MANIFEST", "Expected a gateway manifest array.")
+    if set(snapshot) != required:
         raise InputError("INVALID_INPUT", "Unexpected or missing snapshot fields.")
     return snapshot
 
@@ -76,19 +104,35 @@ def _error(code: str) -> dict[str, Any]:
     return {"verdict": "ERROR", "exit_code": 3, "reason_codes": [code]}
 
 
-def _verify(source: Path, policy: Path | None) -> dict[str, Any]:
+def _verify(options: _Options) -> dict[str, Any]:
     try:
-        return verify_execution(**_load_snapshot(source, policy)).to_dict(redact=True)
+        snapshot = _load_snapshot(options)
+        if options.otlp is None:
+            return verify_execution(**snapshot).to_dict(redact=True)
+        batch = read_otlp_dispatches(
+            _load_object(options.otlp),
+            scope=snapshot["scope"],
+            coverage=snapshot["coverage"],
+            expected_attempt_ids=snapshot.pop("expected_attempt_ids", None),
+        )
+        snapshot.update(attempts=batch.attempts, coverage=batch.coverage)
+        result = verify_execution(**snapshot).to_dict(redact=True)
+        result["telemetry"] = {
+            "gaps": list(batch.gaps),
+            "missing_count": len(batch.missing_attempt_ids),
+            "unexpected_count": len(batch.unexpected_attempt_ids),
+        }
+        return result
     except InputError as exc:
         return _error(exc.code)
     except OSError:
         return _error("INPUT_IO_ERROR")
 
 
-def _protect_inputs(output: Path, source: Path, policy: Path | None) -> None:
+def _protect_inputs(output: Path, options: _Options) -> None:
     try:
         destination = output.resolve()
-        for path in (source, policy):
+        for path in (options.source, options.policy, options.otlp):
             if path is None:
                 continue
             if destination == path.resolve() or (
@@ -117,7 +161,7 @@ def _write_report(output: Path, content: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     """Return 0 for PASS, 1 for FAIL, 2 for UNKNOWN, or 3 for ERROR."""
     try:
-        source, policy, output = _arguments(argv)
+        options = _arguments(argv)
     except SystemExit as exc:  # argparse handles --help.
         return 0 if exc.code == 0 else 3
     except InputError as exc:
@@ -125,9 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
     try:
+        output = options.output
         if output is not None:
-            _protect_inputs(output, source, policy)
-        result = _verify(source, policy)
+            _protect_inputs(output, options)
+        result = _verify(options)
         content = json.dumps(result, sort_keys=True, allow_nan=False) + "\n"
         if output is None:
             sys.stdout.write(content)

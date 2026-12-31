@@ -155,3 +155,92 @@ def read_dispatches(
     return DispatchExport(
         tuple(attempts.values()), guarantees, missing, unexpected, tuple(sorted(gaps))
     )
+
+
+def _invalid_otlp() -> InputError:
+    return InputError("INVALID_OTLP", "Expected an OTLP JSON trace export with gateway events")
+
+
+def _object(value: object) -> Record:
+    if not isinstance(value, dict):
+        raise _invalid_otlp()
+    return value
+
+
+def _objects(value: object) -> Iterable[Record]:
+    if not isinstance(value, list):
+        raise _invalid_otlp()
+    for item in value:
+        yield _object(item)
+
+
+def _counter(record: Record, key: str, forbidden: str) -> int:
+    # Protobuf JSON omits zero counters. Reject snake_case aliases instead
+    # of silently converting an explicit loss signal to zero.
+    count = record.get(key, 0)
+    if forbidden in record or type(count) is not int or not 0 <= count < 2**32:
+        raise _invalid_otlp()
+    return count
+
+
+def _otlp_events(span: Record) -> Iterable[Record]:
+    for event in _objects(span.get("events", [])):
+        if event.get("name") != EVENT_NAME:
+            continue
+        attributes: dict[str, str] = {}
+        for item in _objects(event.get("attributes", [])):
+            if item.get("key") != PAYLOAD_KEY:
+                continue
+            value = _object(item.get("value"))
+            raw = value.get("stringValue")
+            if attributes or set(value) != {"stringValue"} or not isinstance(raw, str):
+                raise _invalid_otlp()
+            attributes[PAYLOAD_KEY] = raw
+        yield {
+            "name": EVENT_NAME,
+            "attributes": attributes,
+            "dropped_attributes": _counter(
+                event, "droppedAttributesCount", "dropped_attributes_count"
+            ),
+        }
+
+
+def _otlp_spans(document: object) -> Iterable[Record]:
+    """Project just the gateway evidence fields from one ExportTraceServiceRequest."""
+    root = _object(document)
+    if "resource_spans" in root:
+        raise _invalid_otlp()
+    for resource in _objects(root.get("resourceSpans")):
+        if "scope_spans" in resource:
+            raise _invalid_otlp()
+        for group in _objects(resource.get("scopeSpans", [])):
+            scope = _object(group.get("scope", {}))
+            if scope.get("name") != INSTRUMENTATION_SCOPE:
+                continue
+            for span in _objects(group.get("spans", [])):
+                yield {
+                    "instrumentation_scope": scope,
+                    "events": _otlp_events(span),
+                    "dropped_events": _counter(span, "droppedEventsCount", "dropped_events_count"),
+                }
+
+
+def read_otlp_dispatches(
+    document: object,
+    *,
+    scope: Scope | Record,
+    coverage: Coverage | Record,
+    expected_attempt_ids: Iterable[str] | None = None,
+) -> DispatchExport:
+    """Read one decoded OTLP JSON trace request using the same rules as the SDK.
+
+    The exporter must preserve the gateway instrumentation scope, event name,
+    string payload and loss counters. The CLI rejects duplicate JSON keys at
+    decode time. Python callers are responsible for decoding just as strictly.
+    """
+    return read_dispatches(
+        _otlp_spans(document),
+        scope=scope,
+        coverage=coverage,
+        expected_attempt_ids=expected_attempt_ids,
+    )

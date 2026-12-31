@@ -1,0 +1,75 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "refund-gateway"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "agent_reconcile.gateway"
+          },
+          "spans": [
+            {
+              "traceId": "684ab2ae841c4b90ad5d4557fda625d7",
+              "spanId": "523ba539633ad1a8",
+              "flags": 1,
+              "name": "refund.dispatch",
+              "kind": 3,
+              "startTimeUnixNano": "1768478459975000000",
+              "endTimeUnixNano": "1768478462050000000",
+              "events": [
+                {
+                  "timeUnixNano": "1768478460000000000",
+                  "name": "agent_reconcile.refund.dispatch.v1",
+                  "attributes": [
+                    {
+                      "key": "agent_reconcile.payload",
+                      "value": {
+                        "stringValue": "{\"attempt\":{\"actor_id\":\"support-1\",\"approval_id\":\"ap-1\",\"at\":\"2026-01-15T12:01:00+00:00\",\"attempt_id\":\"try-1\",\"event_id\":\"d1\",\"idempotency_key\":\"key-17\",\"operation_id\":\"op-17\",\"params\":{\"action\":\"refund\",\"amount_minor\":500000,\"currency\":\"RUB\",\"payment_id\":\"pay-7\"},\"run_id\":\"run-A\"},\"partition\":{\"account_id\":\"merchant-9\",\"provider\":\"demo-ledger\",\"tenant_id\":\"shop-A\"}}"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ],
+              "droppedEventsCount": 0
+            },
+            {
+              "traceId": "e31e85f638bd426e8616b4c23a4c34d1",
+              "spanId": "02d098a35481cdcf",
+              "flags": 1,
+              "name": "refund.dispatch",
+              "kind": 3,
+              "startTimeUnixNano": "1768478519975000000",
+              "endTimeUnixNano": "1768478520050000000",
+              "events": [
+                {
+                  "timeUnixNano": "1768478520000000000",
+                  "name": "agent_reconcile.refund.dispatch.v1",
+                  "attributes": [
+                    {
+                      "key": "agent_reconcile.payload",
+                      "value": {
+                        "stringValue": "{\"attempt\":{\"actor_id\":\"support-1\",\"approval_id\":\"ap-1\",\"at\":\"2026-01-15T12:02:00+00:00\",\"attempt_id\":\"try-2\",\"event_id\":\"d2\",\"idempotency_key\":\"key-17\",\"operation_id\":\"op-17\",\"params\":{\"action\":\"refund\",\"amount_minor\":500000,\"currency\":\"RUB\",\"payment_id\":\"pay-7\"},\"run_id\":\"run-B\"},\"partition\":{\"account_id\":\"merchant-9\",\"provider\":\"demo-ledger\",\"tenant_id\":\"shop-A\"}}"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 0
+                }
+              ],
+              "droppedEventsCount": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

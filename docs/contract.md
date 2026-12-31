@@ -34,6 +34,8 @@ In `refund.chain.v1`, every grant also requires `parent_approval_id` (null for a
 
 Each attempt is a physical dispatch. An effect's attempt ID identifies the **originating** dispatch. A retry returning the same object is not a second origin. Repeated notifications and a transition from `pending` to `committed` or `failed` describe one object. Conflicting terminal states, changing object parameters, incompatible links and conflicting copies of an event produce input errors.
 
+The [OpenAI Agents SDK](openai-agents.md) and [LangGraph](langgraph.md) adapters bind a pending proposal to a direct grant. The gateway still supplies each observed dispatch. With [OpenTelemetry](opentelemetry.md), the CLI option `--otlp` replaces inline attempts with explicit gateway events. In that mode the snapshot may include `expected_attempt_ids` from an independent gateway journal. The Python verifier always receives normalized attempts and the resulting coverage.
+
 A provider record can be counted when it has a trusted operation ID, or a reference to a uniquely identifiable dispatch. If the origin is unknown, the audit and authorization checks may still fail or remain uncertain. The verifier never infers a link from price, timestamp, key or payment ID alone.
 
 When a gateway export is missing, two provider objects may still share a trustworthy origin. A confirmed attempt-to-operation link on one object can locate the other, even when the link is distributed across status notifications. Conflicting links are rejected. Inferring operation membership never fabricates a gateway dispatch or a grant. A complete approval log can sometimes rule out every possible grant for an otherwise unlinked dispatch.

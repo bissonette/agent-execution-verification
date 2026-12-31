@@ -45,6 +45,7 @@ jobs:
           .venv-wheel/bin/python examples/refund_restart.py --output-dir snapshots
           .venv-wheel/bin/agent-reconcile verify --input snapshots/safe.json --report result.json
           .venv-wheel/bin/agent-reconcile verify --input examples/delegated-refund.json --report chain.json
+          .venv-wheel/bin/agent-reconcile verify --input examples/otel/snapshot.json --otlp examples/otel/traces.json --report telemetry.json
 
   integration:
     name: ${{ matrix.job }}

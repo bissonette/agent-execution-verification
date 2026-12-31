@@ -7,8 +7,17 @@ from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from importlib.util import find_spec
 
-from agent_reconcile import Attempt, Coverage, Effect, Grant, Params, Policy, Report, Scope
-from agent_reconcile import verify_execution
+from agent_reconcile import (
+    Attempt,
+    Coverage,
+    Effect,
+    Grant,
+    Params,
+    Policy,
+    Report,
+    Scope,
+    verify_execution,
+)
 
 HAS_SDK = find_spec("opentelemetry") is not None and find_spec("opentelemetry.sdk") is not None
 if HAS_SDK:
@@ -45,8 +54,11 @@ FIRST = Attempt(
     idempotency_key="retry-key",
 )
 RETRY = replace(
-    FIRST, event_id="gateway-2", at=FIRST.at + timedelta(minutes=1),
-    attempt_id="send-2", run_id="run-2",
+    FIRST,
+    event_id="gateway-2",
+    at=FIRST.at + timedelta(minutes=1),
+    attempt_id="send-2",
+    run_id="run-2",
 )
 # An independently collected gateway manifest, never derived from exported spans.
 MANIFEST = ("send-1", "send-2")
@@ -71,12 +83,12 @@ def _report(
 @unittest.skipUnless(HAS_SDK, "Install the otel extra to exercise the SDK exporter")
 class OpenTelemetryTests(unittest.TestCase):
     def recorder(
-        self, *, sample: bool = True, max_events: int = 128
+        self, *, sample: bool = True, limits: SpanLimits | None = None
     ) -> tuple[Tracer, InMemorySpanExporter]:
         provider = TracerProvider(
             sampler=ALWAYS_ON if sample else ALWAYS_OFF,
             resource=Resource({"service.name": "local-gateway"}),
-            span_limits=SpanLimits(max_events=max_events),
+            span_limits=limits,
             shutdown_on_exit=False,
         )
         self.addCleanup(provider.shutdown)
@@ -112,6 +124,7 @@ class OpenTelemetryTests(unittest.TestCase):
         wrong_set = read_dispatches(
             spans, scope=SCOPE, coverage=COVERAGE, expected_attempt_ids=("send-1", "send-3")
         )
+        self.assertIn("NO_DISPATCH_MANIFEST", no_manifest.gaps)
         self.assertEqual(wrong_set.missing_attempt_ids, ("send-3",))
         self.assertEqual(wrong_set.unexpected_attempt_ids, ("send-2",))
         for batch in (no_manifest, wrong_set):
@@ -154,14 +167,16 @@ class OpenTelemetryTests(unittest.TestCase):
             record_dispatch(span, RETRY, scope=SCOPE)
         spans = exporter.get_finished_spans()
         self.assertEqual(spans, ())
-        batch = read_dispatches(spans, scope=SCOPE, coverage=COVERAGE, expected_attempt_ids=MANIFEST)
+        batch = read_dispatches(
+            spans, scope=SCOPE, coverage=COVERAGE, expected_attempt_ids=MANIFEST
+        )
         self.assertEqual(batch.attempts, ())
         self.assertEqual(batch.missing_attempt_ids, MANIFEST)
         self.assertEqual(batch.coverage, INCOMPLETE)
         self.assertEqual(_report(batch.attempts, batch.coverage).verdict, "UNKNOWN")
 
     def test_dropped_event_matters_even_if_surviving_ids_match(self) -> None:
-        tracer, exporter = self.recorder(max_events=1)
+        tracer, exporter = self.recorder(limits=SpanLimits(max_events=1))
         with tracer.start_as_current_span("bounded") as span:
             # A repeated notification survives, masking the lossy export in a set comparison.
             record_dispatch(span, FIRST, scope=SCOPE)
@@ -175,8 +190,23 @@ class OpenTelemetryTests(unittest.TestCase):
         self.assertEqual(batch.attempts, (FIRST,))
         self.assertEqual(batch.missing_attempt_ids, ())
         self.assertEqual(batch.unexpected_attempt_ids, ())
+        self.assertIn("DROPPED_EVENTS", batch.gaps)
         self.assertEqual(batch.coverage, INCOMPLETE)
         self.assertEqual(_report(batch.attempts, batch.coverage).verdict, "UNKNOWN")
+
+    def test_event_without_payload_does_not_create_a_dispatch(self) -> None:
+        tracer, exporter = self.recorder(limits=SpanLimits(max_event_attributes=0))
+        with tracer.start_as_current_span("bounded") as span:
+            record_dispatch(span, FIRST, scope=SCOPE)
+        spans = exporter.get_finished_spans()
+        self.assertGreater(spans[0].events[0].dropped_attributes, 0)
+        batch = read_dispatches(
+            spans, scope=SCOPE, coverage=COVERAGE, expected_attempt_ids=("send-1",)
+        )
+        self.assertEqual(batch.attempts, ())
+        self.assertEqual(batch.missing_attempt_ids, ("send-1",))
+        self.assertIn("DROPPED_ATTRIBUTES", batch.gaps)
+        self.assertEqual(batch.coverage, INCOMPLETE)
 
     def test_generic_tool_span_cannot_supply_a_dispatch_or_commit(self) -> None:
         tracer, exporter = self.recorder()

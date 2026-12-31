@@ -72,7 +72,7 @@ class LangGraphAdapterTests(unittest.TestCase):
         self.assertEqual(self.binding.scope.expected_operations, ("op-17",))
         self.assertEqual(self.binding.interrupt_id, INTERRUPT)
         with self.assertRaises(FrozenInstanceError):
-            setattr(self.binding, "thread_id", "another-thread")
+            self.binding.thread_id = "another-thread"
 
     def test_rejects_missing_or_ambiguous_proposal(self) -> None:
         for item in (
