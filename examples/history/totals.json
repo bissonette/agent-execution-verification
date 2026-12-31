@@ -1,0 +1,16 @@
+{
+  "provider": "yookassa",
+  "account_id": "123456",
+  "mode": "test",
+  "tenant_id": "shop-A",
+  "start": "2026-01-15T12:00:00Z",
+  "end": "2026-01-15T12:10:00Z",
+  "as_of": "2026-01-15T12:13:00Z",
+  "totals": [
+    {
+      "currency": "RUB",
+      "count": 2,
+      "amount_minor": 1000000
+    }
+  ]
+}

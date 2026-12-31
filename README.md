@@ -56,6 +56,23 @@ The second command intentionally exits 1. Substitute `truncated.json` for `dupli
 
 The [controlled experiment](docs/paired-refunds.md) holds approvals and gateway attempts fixed across six groups of three possible outcomes. The first page exposes all six changed amounts. In each remaining pair a safe retry and a duplicate look identical until the second page arrives. Run `python -m benchmarks.paired_refunds` to reproduce the comparison.
 
+## What if a later export loses a refund?
+
+The [history verifier](docs/refund-history.md) keeps each distinct refund across reads of the same window. It can connect two successes seen on separate pages, follow a pending refund to its final state and compare the result with an optional, independent accounting statement.
+
+```sh
+python -m examples.history_replay
+```
+
+| Observations in the example | Decisions in order |
+| --- | --- |
+| Pending retry is canceled | UNKNOWN → PASS |
+| Both refunds succeed, then one disappears | UNKNOWN → FAIL → FAIL |
+| A refund and its journal link are always hidden behind a false completeness claim | PASS → PASS (false clearance) |
+| Same hidden refund, with separate accounting totals on the last read | PASS → UNKNOWN (blocked) |
+
+The [36-case experiment](docs/refund-history.md#controlled-experiment) compares the last export, the accumulated history and the same history with independent totals. A discrepancy in totals can block CI even when the missing refund cannot be attributed to an operation.
+
 ## Check other agent actions
 
 The [action replay](examples/action_replay.py) runs five safe retries and five counterexamples using a temporary SQLite provider. Each approved action can produce at most one committed effect across all attempts. The simulation makes no external changes.

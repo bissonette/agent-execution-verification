@@ -1,0 +1,152 @@
+{
+  "mode": "test",
+  "reads": [
+    {
+      "observed_at": "2026-01-15T12:11:00Z",
+      "coverage": {
+        "effects_until": "2026-01-15T12:10:00Z",
+        "effects_final": false
+      },
+      "links": [
+        {
+          "refund_id": "10000000-0000-4000-8000-000000000001",
+          "operation_id": "op-17",
+          "attempt_id": "try-1"
+        },
+        {
+          "refund_id": "10000000-0000-4000-8000-000000000002",
+          "operation_id": "op-17",
+          "attempt_id": "try-2"
+        }
+      ],
+      "ledger": {
+        "provider": "yookassa",
+        "account_id": "123456",
+        "mode": "test",
+        "pages": [
+          {
+            "cursor": null,
+            "response": {
+              "type": "list",
+              "items": [
+                {
+                  "id": "10000000-0000-4000-8000-000000000002",
+                  "payment_id": "00000000-0000-4000-8000-000000000042",
+                  "amount": {
+                    "value": "5000.00",
+                    "currency": "RUB"
+                  },
+                  "created_at": "2026-01-15T12:02:02Z",
+                  "status": "pending"
+                },
+                {
+                  "id": "10000000-0000-4000-8000-000000000001",
+                  "payment_id": "00000000-0000-4000-8000-000000000042",
+                  "amount": {
+                    "value": "5000.00",
+                    "currency": "RUB"
+                  },
+                  "created_at": "2026-01-15T12:01:02Z",
+                  "status": "succeeded"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "observed_at": "2026-01-15T12:12:00Z",
+      "coverage": {
+        "effects_until": "2026-01-15T12:10:00Z",
+        "effects_final": true
+      },
+      "links": [
+        {
+          "refund_id": "10000000-0000-4000-8000-000000000001",
+          "operation_id": "op-17",
+          "attempt_id": "try-1"
+        },
+        {
+          "refund_id": "10000000-0000-4000-8000-000000000002",
+          "operation_id": "op-17",
+          "attempt_id": "try-2"
+        }
+      ],
+      "ledger": {
+        "provider": "yookassa",
+        "account_id": "123456",
+        "mode": "test",
+        "pages": [
+          {
+            "cursor": null,
+            "response": {
+              "type": "list",
+              "items": [
+                {
+                  "id": "10000000-0000-4000-8000-000000000002",
+                  "payment_id": "00000000-0000-4000-8000-000000000042",
+                  "amount": {
+                    "value": "5000.00",
+                    "currency": "RUB"
+                  },
+                  "created_at": "2026-01-15T12:02:02Z",
+                  "status": "succeeded"
+                },
+                {
+                  "id": "10000000-0000-4000-8000-000000000001",
+                  "payment_id": "00000000-0000-4000-8000-000000000042",
+                  "amount": {
+                    "value": "5000.00",
+                    "currency": "RUB"
+                  },
+                  "created_at": "2026-01-15T12:01:02Z",
+                  "status": "succeeded"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "observed_at": "2026-01-15T12:13:00Z",
+      "coverage": {
+        "effects_until": "2026-01-15T12:10:00Z",
+        "effects_final": true
+      },
+      "links": [
+        {
+          "refund_id": "10000000-0000-4000-8000-000000000001",
+          "operation_id": "op-17",
+          "attempt_id": "try-1"
+        }
+      ],
+      "ledger": {
+        "provider": "yookassa",
+        "account_id": "123456",
+        "mode": "test",
+        "pages": [
+          {
+            "cursor": null,
+            "response": {
+              "type": "list",
+              "items": [
+                {
+                  "id": "10000000-0000-4000-8000-000000000001",
+                  "payment_id": "00000000-0000-4000-8000-000000000042",
+                  "amount": {
+                    "value": "5000.00",
+                    "currency": "RUB"
+                  },
+                  "created_at": "2026-01-15T12:01:02Z",
+                  "status": "succeeded"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

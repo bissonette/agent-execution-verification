@@ -1,0 +1,112 @@
+{
+  "cases": 36,
+  "groups": 6,
+  "methods": {
+    "history": {
+      "fail": 12,
+      "false_fail": 0,
+      "false_pass": 6,
+      "pass": 18,
+      "unknown": 6
+    },
+    "history_with_totals": {
+      "fail": 12,
+      "false_fail": 0,
+      "false_pass": 0,
+      "pass": 12,
+      "unknown": 12
+    },
+    "latest": {
+      "fail": 0,
+      "false_fail": 0,
+      "false_pass": 12,
+      "pass": 24,
+      "unknown": 12
+    }
+  },
+  "scenarios": {
+    "disappearing_duplicate": {
+      "false_complete_reads": [
+        2
+      ],
+      "history": {
+        "FAIL": 6
+      },
+      "history_with_totals": {
+        "FAIL": 6
+      },
+      "latest": {
+        "PASS": 6
+      },
+      "truth": "FAIL"
+    },
+    "incomplete": {
+      "false_complete_reads": [],
+      "history": {
+        "UNKNOWN": 6
+      },
+      "history_with_totals": {
+        "UNKNOWN": 6
+      },
+      "latest": {
+        "UNKNOWN": 6
+      },
+      "truth": "PASS"
+    },
+    "never_visible_duplicate": {
+      "false_complete_reads": [
+        1,
+        2
+      ],
+      "history": {
+        "PASS": 6
+      },
+      "history_with_totals": {
+        "UNKNOWN": 6
+      },
+      "latest": {
+        "PASS": 6
+      },
+      "truth": "FAIL"
+    },
+    "pending_to_success": {
+      "false_complete_reads": [],
+      "history": {
+        "PASS": 6
+      },
+      "history_with_totals": {
+        "PASS": 6
+      },
+      "latest": {
+        "PASS": 6
+      },
+      "truth": "PASS"
+    },
+    "redelivery": {
+      "false_complete_reads": [],
+      "history": {
+        "PASS": 6
+      },
+      "history_with_totals": {
+        "PASS": 6
+      },
+      "latest": {
+        "PASS": 6
+      },
+      "truth": "PASS"
+    },
+    "split_duplicate": {
+      "false_complete_reads": [],
+      "history": {
+        "FAIL": 6
+      },
+      "history_with_totals": {
+        "FAIL": 6
+      },
+      "latest": {
+        "UNKNOWN": 6
+      },
+      "truth": "FAIL"
+    }
+  }
+}

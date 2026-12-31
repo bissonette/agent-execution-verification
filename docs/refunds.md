@@ -6,6 +6,8 @@ A refund worker can crash between a provider accepting the request and a local c
 
 ## Try a saved export
 
+For repeated reads of the same window, use [refund history](refund-history.md). It retains past observations, detects contradictory evidence and accepts a separate control statement.
+
 Use Python 3.11+ with the base package installed. All examples use invented accounts and refund records. No API credentials, network calls or live transactions are involved.
 
 ```sh

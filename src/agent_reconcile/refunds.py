@@ -13,13 +13,14 @@ from .stripe import stripe_page
 from .yookassa import yookassa_page
 
 _DECODERS = {"stripe": stripe_page, "yookassa": yookassa_page}
+_Links = dict[str, tuple[str, str | None]]
 
 
 def _invalid() -> InputError:
     return InputError("INVALID_REFUND_LEDGER", "Invalid refund export or inventory")
 
 
-def _inventory(context: Record) -> dict[str, tuple[str, str | None]]:
+def _inventory(context: Record) -> _Links:
     if not isinstance(context, Mapping) or set(context) - {"mode", "links"}:
         raise _invalid()
     if context.get("mode") not in ("test", "live"):
@@ -27,7 +28,7 @@ def _inventory(context: Record) -> dict[str, tuple[str, str | None]]:
     links = context.get("links", [])
     if not isinstance(links, list):
         raise _invalid()
-    result: dict[str, tuple[str, str | None]] = {}
+    result: _Links = {}
     for link in links:
         if not isinstance(link, Mapping) or set(link) != {"refund_id", "operation_id", "attempt_id"}:
             raise _invalid()
@@ -121,6 +122,13 @@ def read_refund_ledger(
     window, guarantees = _scope(scope), _coverage(coverage)
     if _adapter_policy(policy).profile not in ("refund.v1", "refund.chain.v1"):
         raise InputError("UNSUPPORTED_POLICY", "A refund profile is required")
+    return _read_ledger(document, window, guarantees, context)[0]
+
+
+def _read_ledger(
+    document: Record, window: Scope, guarantees: Coverage, context: Record
+) -> tuple[ProviderExport, _Links]:
+    """Keep the independent journal, including links for objects not yet observed."""
     if window.provider not in _DECODERS:
         raise InputError("UNSUPPORTED_PROVIDER", "Unsupported refund provider")
     links = _inventory(context)
@@ -153,4 +161,5 @@ def read_refund_ledger(
         guarantees = replace(guarantees, effects_until=None, effects_final=False)
     elif any(effect.state == "pending" for effect in effects):
         guarantees = replace(guarantees, effects_final=False)
-    return ProviderExport(tuple(effects), guarantees, missing, unexpected, tuple(sorted(gaps)))
+    export = ProviderExport(tuple(effects), guarantees, missing, unexpected, tuple(sorted(gaps)))
+    return export, links

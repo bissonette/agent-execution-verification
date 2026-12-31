@@ -1,6 +1,7 @@
 """Reconcile approvals, gateway dispatches and external effects in CI."""
 
 from .api import verify_execution
+from .history import RefundHistoryReport, RefundStep, verify_refund_history
 from .models import (
     AccessChangeParams,
     ActionParams,
@@ -39,9 +40,12 @@ __all__ = [
     "OperationResult",
     "Params",
     "Policy",
+    "RefundHistoryReport",
+    "RefundStep",
     "Report",
     "Revoke",
     "Scope",
     "__version__",
     "verify_execution",
+    "verify_refund_history",
 ]

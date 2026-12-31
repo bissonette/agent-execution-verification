@@ -6,7 +6,7 @@ from typing import TypeAlias
 
 from .checks import check_operation
 from .inputs import parse_evidence
-from .models import Attempt, Coverage, Effect, Grant, Policy, Revoke, Scope
+from .models import Attempt, Coverage, Effect, Evidence, Grant, Policy, Revoke, Scope
 from .reconcile import reconcile
 from .report import Report
 
@@ -27,6 +27,11 @@ def verify_execution(
         approvals=approvals, attempts=attempts, effects=effects,
         policy=policy, scope=scope, coverage=coverage,
     )
+    return _verify_evidence(evidence)
+
+
+def _verify_evidence(evidence: Evidence) -> Report:
+    """Run the same policy checks on a validated snapshot or a history prefix."""
     index = reconcile(evidence)
     expected = set(evidence.scope.expected_operations)
     operations = tuple(

@@ -38,6 +38,8 @@ jobs:
           diff -u benchmarks/reference.json "$RUNNER_TEMP/observed.json"
           python -m benchmarks.paired_refunds > "$RUNNER_TEMP/paired.json"
           diff -u benchmarks/paired_reference.json "$RUNNER_TEMP/paired.json"
+          python -m benchmarks.history_refunds > "$RUNNER_TEMP/history.json"
+          diff -u benchmarks/history_reference.json "$RUNNER_TEMP/history.json"
       - name: Build and verify the installed wheel
         if: ${{ !cancelled() && matrix.python == '3.12' }}
         run: |
@@ -78,6 +80,19 @@ jobs:
           if len(root.findall("testcase")) != 5 or any(len(case) for case in root):
               raise SystemExit("Expected five successful action examples")
           PY
+      - name: Replay refund histories with the installed package
+        if: matrix.python == '3.12'
+        run: |
+          verify=.venv-wheel/bin/agent-reconcile
+          dir=examples/history
+          "$verify" verify --input "$dir/snapshot.json" --refund-history "$dir/cleared.json" --report cleared.json
+          status=0
+          "$verify" verify --input "$dir/snapshot.json" --refund-history "$dir/duplicate.json" --report duplicate.json || status=$?
+          test "$status" = 1
+          status=0
+          "$verify" verify --input "$dir/snapshot.json" --refund-history "$dir/masked.json" --refund-totals "$dir/totals.json" --report masked.json || status=$?
+          test "$status" = 2
+          .venv-wheel/bin/python -m examples.history_replay >> "$GITHUB_STEP_SUMMARY"
 
   integration:
     name: ${{ matrix.job }}

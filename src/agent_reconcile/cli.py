@@ -11,6 +11,7 @@ from typing import Any, NoReturn
 
 from ._suite import Suite
 from .api import verify_execution
+from .history import verify_refund_history
 from .inputs import load_policy
 from .models import InputError
 from .opentelemetry import read_otlp_dispatches
@@ -32,6 +33,8 @@ class _Options:
     output: Path | None
     provider_events: Path | None = None
     refund_ledger: Path | None = None
+    refund_history: Path | None = None
+    refund_totals: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +64,14 @@ def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
         "--refund-ledger", type=Path, action="append",
         help="Stripe or YooKassa list export. Supply provider_context instead of effects.",
     )
+    external.add_argument(
+        "--refund-history", type=Path, action="append", metavar="FILE",
+        help="Ordered refund ledger reads. Omit effects, effect coverage and provider_context.",
+    )
+    verify.add_argument(
+        "--refund-totals", type=Path, action="append", metavar="FILE",
+        help="Independent totals per currency at the last read. Requires --refund-history.",
+    )
     verify.add_argument("--report", type=Path, action="append", help="JSON report file")
     suite = commands.add_parser(
         "suite", help="Check a directory of independent snapshots.", allow_abbrev=False
@@ -75,12 +86,18 @@ def _arguments(argv: list[str] | None) -> _Options | _SuiteOptions:
         parser.error("Each option can only be supplied once.")
     if args.command == "suite":
         return _SuiteOptions(args.input[0], args.junit[0] if args.junit else None)
-    policy = args.policy[0] if args.policy else None
-    otlp = args.otlp[0] if args.otlp else None
-    output = args.report[0] if args.report else None
-    provider = args.provider_events[0] if args.provider_events else None
-    ledger = args.refund_ledger[0] if args.refund_ledger else None
-    return _Options(args.input[0], policy, otlp, output, provider, ledger)
+    if args.refund_totals and not args.refund_history:
+        parser.error("--refund-totals requires --refund-history.")
+    return _Options(
+        source=args.input[0],
+        policy=args.policy[0] if args.policy else None,
+        otlp=args.otlp[0] if args.otlp else None,
+        output=args.report[0] if args.report else None,
+        provider_events=args.provider_events[0] if args.provider_events else None,
+        refund_ledger=args.refund_ledger[0] if args.refund_ledger else None,
+        refund_history=args.refund_history[0] if args.refund_history else None,
+        refund_totals=args.refund_totals[0] if args.refund_totals else None,
+    )
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -124,8 +141,16 @@ def _load_snapshot(options: _Options) -> dict[str, Any]:
         # An untrusted snapshot cannot select a local file to read.
         raise InputError("INVALID_POLICY", "An inline policy must be an object.")
     required = {"scope", "coverage", "approvals", "policy"}
-    external = options.provider_events or options.refund_ledger
-    required.add("effects" if external is None else "provider_context")
+    if options.refund_history is not None:
+        # Reject even false/null effect claims before OTLP fills in coverage defaults.
+        coverage = snapshot.get("coverage")
+        allowed = {"approvals_until", "attempts_until", "clocks_comparable"}
+        if not isinstance(coverage, dict) or set(coverage) - allowed:
+            raise InputError("INVALID_INPUT", "Only history reads can supply effect coverage.")
+    elif options.provider_events is not None or options.refund_ledger is not None:
+        required.add("provider_context")
+    else:
+        required.add("effects")
     if options.otlp is None:
         required.add("attempts")
     elif "expected_attempt_ids" in snapshot:
@@ -146,7 +171,7 @@ def _verify(options: _Options) -> dict[str, Any]:
         snapshot = _load_snapshot(options)
         details: dict[str, Any] = {}
         external = options.provider_events or options.refund_ledger
-        if options.otlp is not None or external is not None:
+        if options.otlp is not None or external is not None or options.refund_history is not None:
             snapshot["policy"] = load_policy(snapshot["policy"])
         if options.otlp is not None:
             batch = read_otlp_dispatches(
@@ -162,6 +187,12 @@ def _verify(options: _Options) -> dict[str, Any]:
                 "missing_count": len(batch.missing_attempt_ids),
                 "unexpected_count": len(batch.unexpected_attempt_ids),
             }
+        if options.refund_history is not None:
+            totals = _load_object(options.refund_totals) if options.refund_totals else None
+            report = verify_refund_history(
+                _load_object(options.refund_history), control_totals=totals, **snapshot
+            )
+            return {**report.to_dict(redact=True), **details}
         if external is not None:
             document = _load_object(external)
             settings = {
@@ -257,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
             _protect_inputs(
                 output, (
                     options.source, options.policy, options.otlp,
-                    options.provider_events, options.refund_ledger,
+                    options.provider_events, options.refund_ledger, options.refund_history,
+                    options.refund_totals,
                 )
             )
         result = _verify(options)
